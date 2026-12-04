@@ -362,12 +362,12 @@
           <div class="space-y-3">
             <div>
               <label class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">Mã / Tên khu vực kho</label>
-              <input id="qrWarehouseInput" type="text" value="KHO-01-CUA-01" oninput="updateQrCode()" class="w-full px-3.5 py-2.5 rounded-xl border border-[#FF7337]/60 text-sm font-mono text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]" />
+              <input id="qrWarehouseInput" type="text" value="Kho 4H Long Bien" oninput="updateQrCode()" class="w-full px-3.5 py-2.5 rounded-xl border border-[#FF7337]/60 text-sm font-mono text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]" />
             </div>
 
             <div>
               <label class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">Ghi chú vị trí dán (VD: lùi 1.5m tránh mưa)</label>
-              <input id="qrNoteInput" type="text" value="Vị trí dán lùi 1.5m tính từ mép cửa (không mái che)" oninput="updateQrCode()" class="w-full px-3.5 py-2.5 rounded-xl border border-[#FF7337]/60 text-sm text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]" />
+              <input id="qrNoteInput" type="text" value="Tài xế ghi nhớ số thứ tự của mình, xếp hàng chờ lượt" oninput="updateQrCode()" class="w-full px-3.5 py-2.5 rounded-xl border border-[#FF7337]/60 text-sm text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]" />
             </div>
 
             <div>
@@ -402,7 +402,7 @@
             <div class="bg-[#EE4D2D] text-white px-6 py-4 text-center border-b-4 border-[#D73211]">
               <div class="text-xs font-bold uppercase tracking-widest text-[#FFF3F0]">CHECK-IN INBOUND / OUTBOUND</div>
               <h3 class="text-xl sm:text-2xl font-extrabold mt-1">QUÉT MÃ QR LẤY SỐ THỨ TỰ</h3>
-              <p id="posterWarehouseLabel" class="font-mono text-xs text-[#FFF3F0] mt-1">KHO-01-CUA-01</p>
+              <p id="posterWarehouseLabel" class="font-mono text-xs text-[#FFF3F0] mt-1">Kho 4H Long Bien</p>
             </div>
 
             <!-- QR Box -->
@@ -423,7 +423,7 @@
             <!-- Setback / Safety Footer -->
             <div class="bg-[#FFF3F0] border-t border-[#FF7337]/40 px-5 py-3 text-center">
               <p id="posterNoteLabel" class="text-xs font-semibold text-[#A82006]">
-                Vị trí dán lùi 1.5m tính từ mép cửa (không mái che)
+                Tài xế ghi nhớ số thứ tự của mình, xếp hàng chờ lượt
               </p>
             </div>
           </div>
@@ -442,7 +442,7 @@
               <span class="text-xs font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white text-[#D73211] border border-[#FF7337]">
                 CHECK-IN ĐIỆN THOẠI
               </span>
-              <span id="mobileWarehouseTag" class="text-xs font-mono text-[#FFF3F0]">KHO-01-CUA-01</span>
+              <span id="mobileWarehouseTag" class="text-xs font-mono text-[#FFF3F0]">Kho 4H Long Bien</span>
             </div>
             <h2 class="text-xl font-extrabold mt-3">Lấy số thứ tự vào kho</h2>
             <p class="text-xs text-[#FFF3F0] mt-1">
@@ -643,8 +643,8 @@
       tickets: [],          // { id, queueNumber, timestampMs, timestampIso, timestampDisplay, dateDisplay, name, phone, status }
       filter: 'all',        // 'all' | 'waiting' | 'done'
       soundEnabled: true,
-      warehouseCode: 'KHO-01-CUA-01',
-      setbackNote: 'Vị trí dán lùi 1.5m tính từ mép cửa (không mái che)'
+      warehouseCode: 'Kho 4H Long Bien',
+      setbackNote: 'Tài xế ghi nhớ số thứ tự của mình, xếp hàng chờ lượt'
     };
 
     const SAMPLE_DRIVERS = [
@@ -1378,7 +1378,7 @@
       const baseUrl = `${window.location.origin}${window.location.pathname}`;
       const params = new URLSearchParams({
         mode: 'driver',
-        wh: warehouseCode || 'KHO-01-CUA-01'
+        wh: warehouseCode || 'Kho 4H Long Bien'
       });
       return `${baseUrl}?${params.toString()}`;
     }
@@ -1392,8 +1392,8 @@
       const mobileWh = document.getElementById('mobileWarehouseTag');
       const container = document.getElementById('qrcodeContainer');
 
-      const whCode = (whInput?.value || 'KHO-01-CUA-01').trim();
-      const noteText = (noteInput?.value || 'Vị trí dán lùi 1.5m tính từ mép cửa (không mái che)').trim();
+      const whCode = (whInput?.value || 'Kho 4H Long Bien').trim();
+      const noteText = (noteInput?.value || 'Tài xế ghi nhớ số thứ tự của mình, xếp hàng chờ lượt').trim();
       const url = buildCheckinUrl(whCode);
 
       if (targetUrlInput) targetUrlInput.value = url;
@@ -1635,7 +1635,7 @@
       }
 
       updateQrCode();
-      await initStorage();
+      await initStorage();	
 
       if (modeParam === 'driver' || params.get('checkin') === '1') {
         switchTab('mobile');
