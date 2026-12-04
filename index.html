@@ -466,6 +466,13 @@
               <input id="inputDriverPhone" type="tel" inputmode="tel" required placeholder="VD: 0912345678" class="w-full px-3.5 py-3 rounded-xl border border-[#FF7337]/60 text-sm font-mono font-semibold text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]" />
             </div>
 
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span id="savedDriverHint" class="text-[#6E1605]">Tự nhớ Tên &amp; SĐT sau lần gửi đầu</span>
+              <button type="button" onclick="clearSavedDriverProfile()" class="font-semibold text-[#D73211] hover:text-[#A82006] underline underline-offset-2">
+                Đổi tài xế / Xóa lưu
+              </button>
+            </div>
+
             <p id="mobileFormError" class="hidden text-xs font-semibold text-[#D73211] bg-[#FFF3F0] border border-[#FF7337]/60 rounded-xl px-3 py-2">
               Vui lòng nhập đầy đủ Tên tài xế và Số điện thoại hợp lệ.
             </p>
@@ -562,31 +569,31 @@
 
       <div class="space-y-3">
         <div>
-          <label for="cloudProjectIdInput" class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">
+          <label for="cloudAppIdInput" class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">
             Mã App ID / Khu vực kho (appId)
           </label>
-          <input id="cloudProjectIdInput" type="text" value="warehouse-queue-qr-v1" class="w-full px-3 py-2 rounded-xl border border-[#FF7337]/60 text-xs font-mono text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]" />
+          <input id="cloudAppIdInput" type="text" value="warehouse-queue-qr-v1" class="w-full px-3.5 py-2.5 rounded-xl border border-[#FF7337]/60 text-sm font-mono text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]" />
         </div>
 
         <div>
-          <label for="cloudConfigJsonInput" class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">
+          <label for="cloudFirebaseJsonInput" class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">
             Cấu hình Firebase JSON (apiKey, authDomain, projectId, appId...)
           </label>
-          <textarea id="cloudConfigJsonInput" rows="6" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full px-3 py-2 rounded-xl border border-[#FF7337]/60 text-xs font-mono text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]"></textarea>
+          <textarea id="cloudFirebaseJsonInput" rows="6" placeholder='{"apiKey":"...","authDomain":"...","projectId":"he-thong-qr-kho","appId":"..."}' class="w-full px-3.5 py-2.5 rounded-xl border border-[#FF7337]/60 text-xs font-mono text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]"></textarea>
         </div>
 
-        <div id="cloudModalError" class="hidden text-xs font-semibold text-[#D73211] bg-[#FFF3F0] border border-[#FF7337]/60 rounded-xl px-3 py-2"></div>
+        <p id="cloudConfigError" class="hidden text-xs font-semibold text-[#D73211] bg-[#FFF3F0] border border-[#FF7337]/60 rounded-xl px-3 py-2"></p>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#FFD6CC]">
-        <button onclick="clearCustomCloudConfig()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] transition">
+        <button type="button" onclick="useLocalFallbackMode()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] transition">
           Dùng chế độ cục bộ
         </button>
         <div class="flex items-center gap-2">
-          <button onclick="closeCloudConfigModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] transition">
+          <button type="button" onclick="closeCloudConfigModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] transition">
             Đóng
           </button>
-          <button onclick="saveAndConnectCloud()" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#EE4D2D] hover:bg-[#D73211] text-white shadow transition">
+          <button type="button" onclick="saveCloudConfigFromModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#EE4D2D] hover:bg-[#D73211] text-white transition">
             Lưu &amp; Kết nối Firebase
           </button>
         </div>
@@ -594,1053 +601,938 @@
     </div>
   </div>
 
-  <!-- Firebase + Application Logic -->
+  <!-- Application Logic (FIFO Timestamp + LocalStorage Driver Auto-Fill + Firebase Sync) -->
   <script type="module">
-    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      updateDoc,
+      getDocs,
+      deleteDoc,
+      onSnapshot,
+      query,
+      orderBy
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-    // =========================================================================
-    // 1. STATE & STORAGE CONFIGURATION (Firestore warehouse_queue + Fallback)
-    // =========================================================================
-    const envAppId = typeof __app_id !== 'undefined' ? __app_id : 'warehouse-queue-qr-v1';
-    const rawFirebaseConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
-    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+    const DEFAULT_WAREHOUSE = "Kho 4H Long Bien";
+    const DEFAULT_NOTE = "Tài xế ghi nhớ số thứ tự của mình, xếp hàng chờ lượt";
+    const DEFAULT_APP_ID = "warehouse-queue-qr-v1";
+    const DRIVER_PROFILE_STORAGE_KEY = "warehouse_driver_profile_v1";
+    const CLOUD_CONFIG_STORAGE_KEY = "warehouse_firebase_config_v1";
+    const LOCAL_QUEUE_STORAGE_KEY = "warehouse_queue_tickets_v1";
 
-    const LOCAL_FALLBACK_KEY = 'warehouse_queue_qr_fallback_v2';
-    const CUSTOM_CLOUD_CONFIG_KEY = 'warehouse_queue_qr_cloud_cfg_v1';
-    const CUSTOM_WORKSPACE_KEY = 'warehouse_queue_qr_workspace_v1';
-    const BROADCAST_CHANNEL_NAME = 'warehouse_queue_qr_sync_channel';
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialWarehouse = (urlParams.get("wh") || DEFAULT_WAREHOUSE).trim() || DEFAULT_WAREHOUSE;
+    const initialMode = (urlParams.get("mode") || "").toLowerCase();
 
-    let db = null;
-    let auth = null;
-    let currentUser = null;
-    let cloudEnabled = false;
-    let unsubscribeSnapshot = null;
-    let activeWorkspaceId = envAppId;
-    let activeDriverTicketId = null;
-
-    let broadcastChannel = null;
-    if (typeof BroadcastChannel !== 'undefined') {
-      try {
-        broadcastChannel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
-        broadcastChannel.onmessage = (event) => {
-          if (!cloudEnabled && event.data && event.data.type === 'QUEUE_UPDATED') {
-            const stored = readFallbackTickets();
-            if (stored) {
-              state.tickets = stored;
-              renderAll();
-            }
-          }
-        };
-      } catch (e) {
-        broadcastChannel = null;
-      }
-    }
-
-    // In-memory state (synced with Firestore when configured, or local fallback)
     let state = {
-      tickets: [],          // { id, queueNumber, timestampMs, timestampIso, timestampDisplay, dateDisplay, name, phone, status }
-      filter: 'all',        // 'all' | 'waiting' | 'done'
+      warehouse: initialWarehouse,
+      tickets: [],
+      filter: "all",
+      activeTicketId: null,
       soundEnabled: true,
-      warehouseCode: 'Kho 4H Long Bien',
-      setbackNote: 'Tài xế ghi nhớ số thứ tự của mình, xếp hàng chờ lượt'
+      mode: "local",
+      appId: DEFAULT_APP_ID,
+      firebaseConfig: null,
+      lastSubmittedTicketId: null,
+      unsubscribeSnapshot: null
     };
 
-    const SAMPLE_DRIVERS = [
-      { name: 'Nguyễn Văn Hùng', phone: '0912345671' },
-      { name: 'Trần Minh Đức', phone: '0987654322' },
-      { name: 'Lê Hoàng Nam', phone: '0903456783' },
-      { name: 'Phạm Quốc Bảo', phone: '0934567894' },
-      { name: 'Đỗ Văn Tuấn', phone: '0978123455' }
-    ];
+    let dbInstance = null;
+    let qrInstance = null;
 
-    function readFallbackTickets() {
+    // -----------------------------------------------------------------------
+    // Driver Name & Phone Auto-Save / Auto-Fill (LocalStorage per device)
+    // -----------------------------------------------------------------------
+    function getSavedDriverProfile() {
       try {
-        const raw = localStorage.getItem(LOCAL_FALLBACK_KEY);
+        const raw = localStorage.getItem(DRIVER_PROFILE_STORAGE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : null;
+        return {
+          name: (parsed.name || "").trim(),
+          phone: (parsed.phone || "").trim()
+        };
       } catch (e) {
         return null;
       }
     }
 
-    function writeFallbackTickets(tickets) {
+    function saveDriverProfile(name, phone) {
+      const cleanName = (name || "").trim();
+      const cleanPhone = (phone || "").trim();
+      if (!cleanName && !cleanPhone) return;
       try {
-        localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(tickets));
-      } catch (e) {
-        // Ignore storage quota errors
-      }
-      if (broadcastChannel) {
-        try {
-          broadcastChannel.postMessage({ type: 'QUEUE_UPDATED', at: Date.now() });
-        } catch (e) {
-          // Ignore broadcast errors
+        localStorage.setItem(DRIVER_PROFILE_STORAGE_KEY, JSON.stringify({
+          name: cleanName,
+          phone: cleanPhone
+        }));
+      } catch (e) {}
+    }
+
+    function applySavedDriverProfileToInputs() {
+      const nameEl = document.getElementById("inputDriverName");
+      const phoneEl = document.getElementById("inputDriverPhone");
+      const hintEl = document.getElementById("savedDriverHint");
+      const profile = getSavedDriverProfile();
+
+      if (profile && nameEl && phoneEl) {
+        if (profile.name && !nameEl.value.trim()) nameEl.value = profile.name;
+        if (profile.phone && !phoneEl.value.trim()) phoneEl.value = profile.phone;
+        if (hintEl) {
+          hintEl.textContent = (profile.name || profile.phone)
+            ? "Đã tự điền thông tin lần trước"
+            : "Tự nhớ Tên & SĐT sau lần gửi đầu";
         }
       }
     }
 
-    window.addEventListener('storage', (event) => {
-      if (!cloudEnabled && event.key === LOCAL_FALLBACK_KEY && event.newValue) {
-        try {
-          const parsed = JSON.parse(event.newValue);
-          if (Array.isArray(parsed)) {
-            state.tickets = parsed;
-            renderAll();
-          }
-        } catch (e) {
-          // Ignore malformed event payload
-        }
-      }
-    });
-
-    function updateCloudBannerUI(isConnected, detailMessage = '') {
-      const banner = document.getElementById('cloudSetupBanner');
-      const icon = document.getElementById('cloudBannerIcon');
-      const text = document.getElementById('cloudBannerText');
-      const statusPill = document.getElementById('syncStatusPill');
-      const statusText = document.getElementById('syncStatusText');
-
-      if (!banner || !icon || !text) return;
-
-      if (isConnected) {
-        banner.className = 'bg-[#FFF3F0] border-b border-[#FF7337] text-[#6E1605] no-print';
-        icon.textContent = '✅';
-        text.innerHTML = detailMessage || `Đã kết nối Firebase trực tiếp (<strong class="font-mono text-[#D73211]">${activeWorkspaceId}</strong>). Tài xế quét QR và submit Tên + SĐT sẽ tự đẩy STT lên màn hình kho.`;
-        if (statusPill) statusPill.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#D73211] text-white border border-[#FF7337]';
-        if (statusText) statusText.textContent = 'Firebase trực tiếp';
-      } else {
-        banner.className = 'bg-[#FFF3F0] border-b border-[#FF7337]/60 text-[#6E1605] no-print';
-        icon.textContent = '⚠️';
-        text.innerHTML = detailMessage || 'Đang chạy <strong>chế độ dự phòng cục bộ (localStorage + đồng bộ tab)</strong>. Để đồng bộ xuyên suốt giữa điện thoại tài xế và màn hình kho trên các mạng khác nhau, hãy bấm <strong>Cấu hình Firebase</strong>.';
-        if (statusPill) statusPill.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#D73211] text-white border border-[#FF7337]';
-        if (statusText) statusText.textContent = 'Chế độ cục bộ (Fallback)';
-      }
-    }
-
-    window.dismissCloudBanner = function () {
-      const banner = document.getElementById('cloudSetupBanner');
-      if (banner) banner.classList.add('hidden');
-    };
-
-    window.openCloudConfigModal = function () {
-      const modal = document.getElementById('cloudConfigModal');
-      const wsInput = document.getElementById('cloudProjectIdInput');
-      const jsonInput = document.getElementById('cloudConfigJsonInput');
-      const errBox = document.getElementById('cloudModalError');
-
-      if (errBox) errBox.classList.add('hidden');
-      if (wsInput) wsInput.value = activeWorkspaceId || envAppId;
-
+    window.clearSavedDriverProfile = function () {
       try {
-        const savedJson = localStorage.getItem(CUSTOM_CLOUD_CONFIG_KEY);
-        if (jsonInput && savedJson) {
-          jsonInput.value = savedJson;
-        }
-      } catch (e) {
-        // Ignore storage read error
-      }
-
-      if (modal) {
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
+        localStorage.removeItem(DRIVER_PROFILE_STORAGE_KEY);
+      } catch (e) {}
+      const nameEl = document.getElementById("inputDriverName");
+      const phoneEl = document.getElementById("inputDriverPhone");
+      const hintEl = document.getElementById("savedDriverHint");
+      if (nameEl) nameEl.value = "";
+      if (phoneEl) phoneEl.value = "";
+      if (hintEl) hintEl.textContent = "Đã xóa thông tin lưu";
+      if (nameEl) nameEl.focus();
+      showToast("Đã xóa thông tin tài xế đã lưu trên máy này");
     };
 
-    window.closeCloudConfigModal = function () {
-      const modal = document.getElementById('cloudConfigModal');
-      if (modal) {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-    };
-
-    window.saveAndConnectCloud = async function () {
-      const wsInput = document.getElementById('cloudProjectIdInput');
-      const jsonInput = document.getElementById('cloudConfigJsonInput');
-      const errBox = document.getElementById('cloudModalError');
-      const rawJson = (jsonInput?.value || '').trim();
-      const wsVal = (wsInput?.value || '').trim() || envAppId;
-
-      if (!rawJson) {
-        if (errBox) {
-          errBox.textContent = 'Vui lòng dán nội dung JSON cấu hình Firebase trước khi kết nối.';
-          errBox.classList.remove('hidden');
-        }
-        return;
-      }
-
-      try {
-        const parsed = JSON.parse(rawJson);
-        if (!parsed || typeof parsed !== 'object' || !parsed.projectId) {
-          throw new Error('JSON thiếu trường projectId hợp lệ.');
-        }
-        localStorage.setItem(CUSTOM_CLOUD_CONFIG_KEY, JSON.stringify(parsed, null, 2));
-        localStorage.setItem(CUSTOM_WORKSPACE_KEY, wsVal);
-        if (errBox) errBox.classList.add('hidden');
-        closeCloudConfigModal();
-        showToast('Đang kết nối Firebase...', 'info');
-        await initStorage(parsed, wsVal);
-      } catch (err) {
-        if (errBox) {
-          errBox.textContent = `Cấu hình JSON chưa hợp lệ: ${err.message}`;
-          errBox.classList.remove('hidden');
-        }
-      }
-    };
-
-    window.clearCustomCloudConfig = async function () {
-      try {
-        localStorage.removeItem(CUSTOM_CLOUD_CONFIG_KEY);
-        localStorage.removeItem(CUSTOM_WORKSPACE_KEY);
-      } catch (e) {
-        // Ignore
-      }
-      closeCloudConfigModal();
-      await initStorage(null, envAppId);
-      showToast('Đã chuyển về chế độ dự phòng cục bộ', 'warn');
-    };
-
-    // =========================================================================
-    // 2. CLOCK, TIMESTAMP & EARLIEST-SUBMISSION SORTING HELPERS
-    // =========================================================================
-    function formatTimestampDetails(ms) {
+    // -----------------------------------------------------------------------
+    // Clock & Formatting Helpers
+    // -----------------------------------------------------------------------
+    function formatTimeWithMs(ms) {
       const d = new Date(ms);
-      const pad2 = (n) => String(n).padStart(2, '0');
-      const pad3 = (n) => String(n).padStart(3, '0');
-
-      const hh = pad2(d.getHours());
-      const mm = pad2(d.getMinutes());
-      const ss = pad2(d.getSeconds());
-      const mmm = pad3(d.getMilliseconds());
-      const dd = pad2(d.getDate());
-      const mo = pad2(d.getMonth() + 1);
-      const yyyy = d.getFullYear();
-
-      return {
-        timeShort: `${hh}:${mm}:${ss}`,
-        timeExact: `${hh}:${mm}:${ss}.${mmm}`,
-        dateStr: `${dd}/${mo}/${yyyy}`,
-        isoStr: d.toISOString()
-      };
+      const pad2 = (n) => String(n).padStart(2, "0");
+      const pad3 = (n) => String(n).padStart(3, "0");
+      return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}.${pad3(d.getMilliseconds())}`;
     }
 
-    function formatQueueCode(num) {
-      return `#${String(num).padStart(3, '0')}`;
+    function formatDateVi(ms) {
+      const d = new Date(ms);
+      const pad2 = (n) => String(n).padStart(2, "0");
+      return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`;
     }
 
-    // Sorts strictly by earliest submission timestamp ascending, tie-broken by queueNumber ascending
-    function getSortedTickets() {
-      return [...state.tickets].sort((a, b) => {
-        const tsA = typeof a.timestampMs === 'number' ? a.timestampMs : Date.parse(a.timestampIso || 0) || 0;
-        const tsB = typeof b.timestampMs === 'number' ? b.timestampMs : Date.parse(b.timestampIso || 0) || 0;
-        if (tsA !== tsB) return tsA - tsB;
-        return (a.queueNumber || 0) - (b.queueNumber || 0);
-      });
+    function formatQueueNumber(num) {
+      return `#${String(num).padStart(3, "0")}`;
     }
 
-    function getNextQueueNumber() {
-      if (state.tickets.length === 0) return 1;
-      const maxNum = state.tickets.reduce((max, t) => Math.max(max, Number(t.queueNumber) || 0), 0);
-      return maxNum + 1;
-    }
-
-    function getStatusLabel(status) {
-      if (status === 'serving') return 'Đang gọi';
-      if (status === 'done') return 'Hoàn tất';
-      if (status === 'skipped') return 'Bỏ qua';
-      return 'Đang chờ';
-    }
-
-    function updateLiveClock() {
+    function updateClock() {
       const now = Date.now();
-      const info = formatTimestampDetails(now);
-      const timeEl = document.getElementById('liveClockTime');
-      const dateEl = document.getElementById('liveClockDate');
-      if (timeEl) timeEl.textContent = info.timeShort;
-      if (dateEl) dateEl.textContent = info.dateStr;
+      const timeEl = document.getElementById("liveClockTime");
+      const dateEl = document.getElementById("liveClockDate");
+      if (timeEl) timeEl.textContent = formatTimeWithMs(now).slice(0, 8);
+      if (dateEl) dateEl.textContent = formatDateVi(now);
     }
 
-    // =========================================================================
-    // 3. TOAST & CHIME SOUND FEEDBACK
-    // =========================================================================
-    let toastTimer = null;
-    function showToast(message, type = 'info') {
-      const banner = document.getElementById('toastBanner');
-      const dot = document.getElementById('toastDot');
-      const msgEl = document.getElementById('toastMessage');
+    // -----------------------------------------------------------------------
+    // Sorting & Queue Number Assignment (Strictly by Earliest Timestamp)
+    // -----------------------------------------------------------------------
+    function getSortedByTimestamp(tickets) {
+      return [...tickets].sort((a, b) => {
+        const tA = Number(a.submittedAt || 0);
+        const tB = Number(b.submittedAt || 0);
+        if (tA !== tB) return tA - tB;
+        return String(a.id || "").localeCompare(String(b.id || ""));
+      });
+    }
+
+    function computeRankedTickets(rawTickets) {
+      const sorted = getSortedByTimestamp(rawTickets);
+      return sorted.map((item, idx) => ({
+        ...item,
+        queueNumber: idx + 1,
+        formattedQueueNumber: formatQueueNumber(idx + 1)
+      }));
+    }
+
+    // -----------------------------------------------------------------------
+    // Toast & Sound Feedback
+    // -----------------------------------------------------------------------
+    let toastTimeout = null;
+    function showToast(message) {
+      const banner = document.getElementById("toastBanner");
+      const msgEl = document.getElementById("toastMessage");
       if (!banner || !msgEl) return;
-
       msgEl.textContent = message;
-      if (dot) {
-        dot.className = 'w-2.5 h-2.5 rounded-full shrink-0 ' + (
-          type === 'success' ? 'bg-emerald-400' :
-          type === 'warn' ? 'bg-rose-400' : 'bg-amber-400'
-        );
-      }
-
-      banner.classList.remove('opacity-0', 'translate-y-2');
-      banner.classList.add('opacity-100', 'translate-y-0');
-
-      if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        banner.classList.remove('opacity-100', 'translate-y-0');
-        banner.classList.add('opacity-0', 'translate-y-2');
-      }, 3000);
+      banner.classList.remove("opacity-0", "translate-y-2");
+      banner.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.remove("opacity-100", "translate-y-0");
+        banner.classList.add("opacity-0", "translate-y-2");
+      }, 2800);
     }
-
-    async function playChime() {
-      if (!state.soundEnabled || typeof Tone === 'undefined') return;
-      try {
-        await Tone.start();
-        const synth = new Tone.Synth().toDestination();
-        synth.triggerAttackRelease('A5', '0.14s');
-        setTimeout(() => {
-          try {
-            synth.triggerAttackRelease('E6', '0.18s');
-          } catch (e) {
-            // Ignore synth timing errors
-          }
-        }, 160);
-      } catch (e) {
-        // Ignore audio context autoplay restrictions
-      }
-    }
-
-    // =========================================================================
-    // 4. FIRESTORE REAL-TIME SYNC (artifacts/{appId}/public/data/warehouse_queue)
-    // =========================================================================
-    function getQueueCollectionRef() {
-      if (!db || !currentUser) return null;
-      return collection(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'warehouse_queue');
-    }
-
-    function resolveInitialConfig() {
-      let customCfg = null;
-      let customWs = null;
-      try {
-        const savedCfg = localStorage.getItem(CUSTOM_CLOUD_CONFIG_KEY);
-        const savedWs = localStorage.getItem(CUSTOM_WORKSPACE_KEY);
-        if (savedCfg) customCfg = JSON.parse(savedCfg);
-        if (savedWs) customWs = savedWs;
-      } catch (e) {
-        // Ignore storage read error
-      }
-
-      if (customCfg && typeof customCfg === 'object') {
-        return { config: customCfg, workspaceId: customWs || envAppId, fromCustom: true };
-      }
-
-      if (rawFirebaseConfig) {
-        const parsedEnv = typeof rawFirebaseConfig === 'string'
-          ? JSON.parse(rawFirebaseConfig)
-          : rawFirebaseConfig;
-        return { config: parsedEnv, workspaceId: customWs || envAppId, fromCustom: false };
-      }
-
-      return { config: null, workspaceId: customWs || envAppId, fromCustom: false };
-    }
-
-    async function initStorage(overrideConfig = undefined, overrideWorkspaceId = undefined) {
-      if (typeof unsubscribeSnapshot === 'function') {
-        unsubscribeSnapshot();
-        unsubscribeSnapshot = null;
-      }
-
-      const resolved = overrideConfig !== undefined
-        ? { config: overrideConfig, workspaceId: overrideWorkspaceId || envAppId, fromCustom: Boolean(overrideConfig) }
-        : resolveInitialConfig();
-
-      activeWorkspaceId = resolved.workspaceId;
-
-      if (!resolved.config) {
-        cloudEnabled = false;
-        const storedTickets = readFallbackTickets();
-        if (storedTickets && storedTickets.length > 0) {
-          state.tickets = storedTickets;
-        } else {
-          seedInitialDemoTickets();
-        }
-        updateCloudBannerUI(false);
-        renderAll();
-        return;
-      }
-
-      try {
-        const existingApps = getApps();
-        for (const existingApp of existingApps) {
-          if (existingApp.name === '[DEFAULT]') {
-            await deleteApp(existingApp);
-          }
-        }
-
-        const app = initializeApp(resolved.config);
-        auth = getAuth(app);
-        db = getFirestore(app);
-
-        if (initialAuthToken && !resolved.fromCustom) {
-          await signInWithCustomToken(auth, initialAuthToken);
-        } else {
-          await signInAnonymously(auth);
-        }
-
-        currentUser = auth.currentUser;
-        if (!currentUser) {
-          throw new Error('Không thể xác thực người dùng ẩn danh.');
-        }
-
-        cloudEnabled = true;
-        updateCloudBannerUI(true);
-
-        const colRef = getQueueCollectionRef();
-        unsubscribeSnapshot = onSnapshot(
-          colRef,
-          (snapshot) => {
-            const loaded = [];
-            snapshot.forEach((docSnap) => {
-              const data = docSnap.data();
-              let tsMs = typeof data.timestampMs === 'number' ? data.timestampMs : null;
-              if (!tsMs && data.submittedAt && typeof data.submittedAt.toMillis === 'function') {
-                tsMs = data.submittedAt.toMillis();
-              }
-              if (!tsMs) {
-                tsMs = Date.parse(data.timestampIso || '') || Date.now();
-              }
-              const info = formatTimestampDetails(tsMs);
-              loaded.push({
-                id: docSnap.id,
-                queueNumber: Number(data.queueNumber) || 1,
-                timestampMs: tsMs,
-                timestampIso: data.timestampIso || info.isoStr,
-                timestampDisplay: data.timestampDisplay || info.timeExact,
-                dateDisplay: data.dateDisplay || info.dateStr,
-                name: data.name || 'Tài xế',
-                phone: data.phone || '-',
-                status: data.status || 'waiting'
-              });
-            });
-            state.tickets = loaded;
-            writeFallbackTickets(state.tickets);
-            renderAll();
-          },
-          (error) => {
-            console.error('Firestore onSnapshot error:', error);
-            cloudEnabled = false;
-            updateCloudBannerUI(false, `Lỗi đồng bộ Firebase (${error.message}). Đang dùng bộ nhớ cục bộ.`);
-            renderAll();
-          }
-        );
-      } catch (err) {
-        console.warn('Firebase init fallback:', err.message);
-        cloudEnabled = false;
-        const storedTickets = readFallbackTickets();
-        if (storedTickets && storedTickets.length > 0) {
-          state.tickets = storedTickets;
-        } else {
-          seedInitialDemoTickets();
-        }
-        updateCloudBannerUI(false, `Chưa kết nối được Firebase (${err.message}). Đang dùng bộ nhớ cục bộ.`);
-        renderAll();
-      }
-    }
-
-    function seedInitialDemoTickets() {
-      if (state.tickets.length > 0) return;
-      const base = Date.now() - 240000;
-      const sampleData = [
-        { offset: 0, name: 'Nguyễn Văn Hùng', phone: '0912345671', status: 'waiting' },
-        { offset: 55000, name: 'Trần Minh Đức', phone: '0987654322', status: 'waiting' },
-        { offset: 110000, name: 'Lê Hoàng Nam', phone: '0903456783', status: 'waiting' }
-      ];
-
-      sampleData.forEach((item, idx) => {
-        const ms = base + item.offset;
-        const info = formatTimestampDetails(ms);
-        state.tickets.push({
-          id: `drv-${ms}-${idx + 1}`,
-          queueNumber: idx + 1,
-          timestampMs: ms,
-          timestampIso: info.isoStr,
-          timestampDisplay: info.timeExact,
-          dateDisplay: info.dateStr,
-          name: item.name,
-          phone: item.phone,
-          status: item.status
-        });
-      });
-      writeFallbackTickets(state.tickets);
-    }
-
-    async function persistNewTicket(ticket) {
-      if (cloudEnabled && currentUser) {
-        try {
-          const docRef = doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'warehouse_queue', ticket.id);
-          await setDoc(docRef, {
-            queueNumber: ticket.queueNumber,
-            timestampMs: ticket.timestampMs,
-            timestampIso: ticket.timestampIso,
-            timestampDisplay: ticket.timestampDisplay,
-            dateDisplay: ticket.dateDisplay,
-            name: ticket.name,
-            phone: ticket.phone,
-            status: ticket.status,
-            submittedAt: serverTimestamp()
-          });
-          return;
-        } catch (e) {
-          console.error('Error writing ticket to Firestore, saving locally:', e);
-        }
-      }
-      state.tickets.push(ticket);
-      writeFallbackTickets(state.tickets);
-      renderAll();
-    }
-
-    async function persistTicketUpdate(ticketId, updates) {
-      if (cloudEnabled && currentUser) {
-        try {
-          const docRef = doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'warehouse_queue', ticketId);
-          await updateDoc(docRef, updates);
-          return;
-        } catch (e) {
-          console.error('Error updating ticket in Firestore, updating locally:', e);
-        }
-      }
-      state.tickets = state.tickets.map((t) => (t.id === ticketId ? { ...t, ...updates } : t));
-      writeFallbackTickets(state.tickets);
-      renderAll();
-    }
-
-    async function persistClearAllTickets() {
-      if (cloudEnabled && currentUser) {
-        try {
-          const colRef = getQueueCollectionRef();
-          const snap = await getDocs(colRef);
-          const promises = [];
-          snap.forEach((d) => promises.push(deleteDoc(d.ref)));
-          await Promise.all(promises);
-          return;
-        } catch (e) {
-          console.error('Error clearing Firestore queue, clearing locally:', e);
-        }
-      }
-      state.tickets = [];
-      writeFallbackTickets(state.tickets);
-      renderAll();
-    }
-
-    // =========================================================================
-    // 5. DRIVER CHECK-IN & QUEUE OPERATIONS
-    // =========================================================================
-    async function createDriverTicket({ name, phone }) {
-      const nowMs = Date.now();
-      const info = formatTimestampDetails(nowMs);
-      const nextNum = getNextQueueNumber();
-
-      const ticket = {
-        id: `drv-${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
-        queueNumber: nextNum,
-        timestampMs: nowMs,
-        timestampIso: info.isoStr,
-        timestampDisplay: info.timeExact,
-        dateDisplay: info.dateStr,
-        name: name.trim(),
-        phone: phone.trim(),
-        status: 'waiting' // 'waiting' | 'serving' | 'done' | 'skipped'
-      };
-
-      await persistNewTicket(ticket);
-      showToast(`Cấp STT ${formatQueueCode(ticket.queueNumber)} cho ${ticket.name}`, 'success');
-      return ticket;
-    }
-
-    window.simulateQrScan = async function () {
-      const sample = SAMPLE_DRIVERS[state.tickets.length % SAMPLE_DRIVERS.length];
-      return await createDriverTicket({
-        name: sample.name,
-        phone: sample.phone
-      });
-    };
-
-    function updateDriverResultCard(ticket) {
-      if (!ticket) return;
-      const current = state.tickets.find((t) => t.id === ticket.id) || ticket;
-      const sorted = getSortedTickets();
-      const myIndex = sorted.findIndex((t) => t.id === current.id);
-      const aheadWaiting = myIndex > 0
-        ? sorted.slice(0, myIndex).filter((t) => t.status === 'waiting' || t.status === 'serving').length
-        : 0;
-
-      document.getElementById('ticketQueueNumber').textContent = formatQueueCode(current.queueNumber);
-      document.getElementById('ticketAheadCount').textContent = String(aheadWaiting);
-      document.getElementById('ticketTimestamp').textContent = current.timestampDisplay;
-      document.getElementById('ticketName').textContent = current.name;
-      document.getElementById('ticketPhone').textContent = current.phone;
-
-      const statusBadge = document.getElementById('ticketLiveStatusBadge');
-      if (statusBadge) {
-        const label = getStatusLabel(current.status);
-        statusBadge.textContent = label;
-        statusBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ' + (
-          current.status === 'serving' ? 'bg-[#D73211] text-white ring-2 ring-[#FF7337]' :
-          current.status === 'done' ? 'bg-[#FFF3F0] text-[#6E1605] border border-[#FF7337]' :
-          current.status === 'skipped' ? 'bg-[#A82006] text-white' :
-          'bg-[#EE4D2D] text-white'
-        );
-      }
-    }
-
-    window.handleMobileCheckinSubmit = async function (event) {
-      if (event) event.preventDefault();
-      const nameInput = document.getElementById('inputDriverName');
-      const phoneInput = document.getElementById('inputDriverPhone');
-      const errEl = document.getElementById('mobileFormError');
-
-      const nameVal = (nameInput?.value || '').trim();
-      const phoneVal = (phoneInput?.value || '').trim();
-      const phoneDigits = phoneVal.replace(/[^0-9+]/g, '');
-
-      if (!nameVal || phoneDigits.length < 7) {
-        if (errEl) {
-          errEl.classList.remove('hidden');
-        }
-        return;
-      }
-
-      if (errEl) {
-        errEl.classList.add('hidden');
-      }
-
-      const ticket = await createDriverTicket({
-        name: nameVal,
-        phone: phoneVal
-      });
-
-      activeDriverTicketId = ticket.id;
-      updateDriverResultCard(ticket);
-
-      document.getElementById('mobileCheckinFormBox').classList.add('hidden');
-      document.getElementById('mobileTicketResultBox').classList.remove('hidden');
-    };
-
-    window.resetMobileCheckinForm = function () {
-      activeDriverTicketId = null;
-      const nameInput = document.getElementById('inputDriverName');
-      const phoneInput = document.getElementById('inputDriverPhone');
-      const errEl = document.getElementById('mobileFormError');
-      if (nameInput) nameInput.value = '';
-      if (phoneInput) phoneInput.value = '';
-      if (errEl) errEl.classList.add('hidden');
-
-      document.getElementById('mobileTicketResultBox').classList.add('hidden');
-      document.getElementById('mobileCheckinFormBox').classList.remove('hidden');
-      if (nameInput) nameInput.focus();
-    };
-
-    window.callNextInQueue = async function () {
-      const sorted = getSortedTickets();
-      const currentServing = sorted.find((t) => t.status === 'serving');
-      if (currentServing) {
-        await persistTicketUpdate(currentServing.id, { status: 'done' });
-      }
-
-      const nextWaiting = sorted.find((t) => t.status === 'waiting');
-      if (!nextWaiting) {
-        showToast('Không còn tài xế nào đang chờ!', 'warn');
-        renderAll();
-        return;
-      }
-
-      await persistTicketUpdate(nextWaiting.id, {
-        status: 'serving',
-        calledAtMs: Date.now()
-      });
-
-      await playChime();
-      showToast(`Đang gọi ${formatQueueCode(nextWaiting.queueNumber)} - ${nextWaiting.name}`, 'info');
-    };
-
-    window.callSpecificTicket = async function (ticketId) {
-      const sorted = getSortedTickets();
-      const currentServing = sorted.find((t) => t.status === 'serving' && t.id !== ticketId);
-      if (currentServing) {
-        await persistTicketUpdate(currentServing.id, { status: 'done' });
-      }
-      const target = state.tickets.find((t) => t.id === ticketId);
-      if (!target) return;
-
-      await persistTicketUpdate(ticketId, { status: 'serving', calledAtMs: Date.now() });
-      await playChime();
-      showToast(`Gọi ${formatQueueCode(target.queueNumber)} - ${target.name}`, 'info');
-    };
-
-    window.completeActiveTicket = async function () {
-      const serving = state.tickets.find((t) => t.status === 'serving');
-      if (!serving) return;
-      await persistTicketUpdate(serving.id, { status: 'done' });
-      showToast(`Hoàn tất ${formatQueueCode(serving.queueNumber)}`, 'success');
-    };
-
-    window.skipActiveTicket = async function () {
-      const serving = state.tickets.find((t) => t.status === 'serving');
-      if (!serving) return;
-      await persistTicketUpdate(serving.id, { status: 'skipped' });
-      showToast(`Bỏ qua ${formatQueueCode(serving.queueNumber)}`, 'warn');
-    };
-
-    window.markTicketDone = async function (ticketId) {
-      await persistTicketUpdate(ticketId, { status: 'done' });
-    };
-
-    window.skipTicketById = async function (ticketId) {
-      await persistTicketUpdate(ticketId, { status: 'skipped' });
-    };
-
-    window.requeueTicket = async function (ticketId) {
-      await persistTicketUpdate(ticketId, { status: 'waiting' });
-    };
 
     window.toggleSound = function () {
       state.soundEnabled = !state.soundEnabled;
-      const icon = document.getElementById('soundIcon');
-      const label = document.getElementById('soundLabel');
-      if (icon) icon.textContent = state.soundEnabled ? '🔔' : '🔕';
-      if (label) label.textContent = state.soundEnabled ? 'Âm thanh: BẬT' : 'Âm thanh: TẮT';
+      const icon = document.getElementById("soundIcon");
+      const label = document.getElementById("soundLabel");
+      if (icon) icon.textContent = state.soundEnabled ? "🔔" : "🔕";
+      if (label) label.textContent = state.soundEnabled ? "Âm thanh: BẬT" : "Âm thanh: TẮT";
+      showToast(state.soundEnabled ? "Đã bật âm thanh gọi số" : "Đã tắt âm thanh gọi số");
+    };
+
+    async function playCallChime() {
+      if (!state.soundEnabled || !window.Tone) return;
+      try {
+        await Tone.start();
+        const synth = new Tone.Synth().toDestination();
+        synth.triggerAttackRelease("C6", "0.12s");
+        setTimeout(() => synth.triggerAttackRelease("G6", "0.18s"), 150);
+      } catch (e) {}
+    }
+
+    // -----------------------------------------------------------------------
+    // Navigation & QR Generator
+    // -----------------------------------------------------------------------
+    window.switchTab = function (tabName) {
+      const views = {
+        board: document.getElementById("viewBoard"),
+        qr: document.getElementById("viewQr"),
+        mobile: document.getElementById("viewMobile")
+      };
+      const tabs = {
+        board: document.getElementById("tabBoard"),
+        qr: document.getElementById("tabQr"),
+        mobile: document.getElementById("tabMobile")
+      };
+
+      Object.entries(views).forEach(([key, el]) => {
+        if (el) el.classList.toggle("hidden", key !== tabName);
+      });
+
+      Object.entries(tabs).forEach(([key, btn]) => {
+        if (!btn) return;
+        const active = key === tabName;
+        btn.className = active
+          ? "tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap bg-white text-[#D73211] shadow"
+          : "tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap bg-[#D73211] text-white hover:bg-[#FF5722] border border-[#FF7337]/60";
+      });
+
+      if (tabName === "qr") {
+        updateQrCode();
+      } else if (tabName === "mobile") {
+        applySavedDriverProfileToInputs();
+      }
+    };
+
+    function buildDriverCheckinUrl(warehouseName) {
+      const base = `${window.location.origin}${window.location.pathname}`;
+      const params = new URLSearchParams();
+      params.set("mode", "driver");
+      params.set("wh", (warehouseName || DEFAULT_WAREHOUSE).trim() || DEFAULT_WAREHOUSE);
+      return `${base}?${params.toString()}`;
+    }
+
+    window.updateQrCode = function () {
+      const whInput = document.getElementById("qrWarehouseInput");
+      const noteInput = document.getElementById("qrNoteInput");
+      const targetUrlInput = document.getElementById("qrTargetUrl");
+      const posterWh = document.getElementById("posterWarehouseLabel");
+      const posterNote = document.getElementById("posterNoteLabel");
+      const mobileWh = document.getElementById("mobileWarehouseTag");
+      const badge = document.getElementById("warehouseBadge");
+
+      const whVal = (whInput?.value || state.warehouse || DEFAULT_WAREHOUSE).trim() || DEFAULT_WAREHOUSE;
+      const noteVal = (noteInput?.value ?? DEFAULT_NOTE);
+
+      state.warehouse = whVal;
+      if (badge) badge.textContent = whVal;
+      if (posterWh) posterWh.textContent = whVal;
+      if (mobileWh) mobileWh.textContent = whVal;
+      if (posterNote) posterNote.textContent = noteVal || DEFAULT_NOTE;
+
+      const checkInUrl = buildDriverCheckinUrl(whVal);
+      if (targetUrlInput) targetUrlInput.value = checkInUrl;
+
+      const container = document.getElementById("qrcodeContainer");
+      if (container && window.QRCode) {
+        container.innerHTML = "";
+        qrInstance = new QRCode(container, {
+          text: checkInUrl,
+          width: 210,
+          height: 210,
+          colorDark: "#1E1410",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+    };
+
+    window.copyQrUrl = async function () {
+      const input = document.getElementById("qrTargetUrl");
+      if (!input) return;
+      try {
+        await navigator.clipboard.writeText(input.value);
+        showToast("Đã sao chép đường dẫn check-in QR");
+      } catch (e) {
+        input.select();
+        document.execCommand("copy");
+        showToast("Đã sao chép đường dẫn");
+      }
+    };
+
+    // -----------------------------------------------------------------------
+    // Data Persistence: Local Storage + Firebase Firestore
+    // -----------------------------------------------------------------------
+    function readLocalTickets() {
+      try {
+        const raw = localStorage.getItem(LOCAL_QUEUE_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function writeLocalTickets(tickets) {
+      try {
+        localStorage.setItem(LOCAL_QUEUE_STORAGE_KEY, JSON.stringify(tickets));
+      } catch (e) {}
+    }
+
+    function getTicketsCollectionRef() {
+      if (!dbInstance) return null;
+      return collection(dbInstance, "artifacts", state.appId, "public", "data", "queue_tickets");
+    }
+
+    function updateSyncUi(isFirebaseConnected, detailMessage) {
+      const statusText = document.getElementById("syncStatusText");
+      const bannerIcon = document.getElementById("cloudBannerIcon");
+      const bannerText = document.getElementById("cloudBannerText");
+
+      if (isFirebaseConnected) {
+        if (statusText) statusText.textContent = "Firebase trực tiếp";
+        if (bannerIcon) bannerIcon.textContent = "☁️";
+        if (bannerText) {
+          bannerText.innerHTML = `Đang đồng bộ trực tiếp qua <strong>Firebase Firestore</strong> (App ID: <code class="font-mono">${state.appId}</code>).`;
+        }
+      } else {
+        if (statusText) statusText.textContent = "Chế độ cục bộ";
+        if (bannerIcon) bannerIcon.textContent = "⚠️";
+        if (bannerText) {
+          bannerText.innerHTML = detailMessage || `Đang dùng <strong>chế độ dự phòng cục bộ trên thiết bị này</strong>. Bấm <strong>Thiết lập Firebase</strong> để đồng bộ đa thiết bị.`;
+        }
+      }
+    }
+
+    async function addTicketRecord({ name, phone, submittedAt }) {
+      const newRecord = {
+        id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        name: name.trim(),
+        phone: phone.trim(),
+        submittedAt: Number(submittedAt || Date.now()),
+        status: "waiting",
+        warehouse: state.warehouse
+      };
+
+      if (state.mode === "firebase" && dbInstance) {
+        try {
+          const colRef = getTicketsCollectionRef();
+          const docRef = await addDoc(colRef, {
+            name: newRecord.name,
+            phone: newRecord.phone,
+            submittedAt: newRecord.submittedAt,
+            status: "waiting",
+            warehouse: newRecord.warehouse
+          });
+          newRecord.id = docRef.id;
+          return newRecord;
+        } catch (err) {
+          console.error("Firestore addDoc error:", err);
+          showToast("Không ghi được lên Cloud, lưu tạm trên máy");
+        }
+      }
+
+      const current = readLocalTickets();
+      current.push(newRecord);
+      writeLocalTickets(current);
+      state.tickets = current;
+      renderAll();
+      return newRecord;
+    }
+
+    async function updateTicketStatus(ticketId, nextStatus) {
+      if (state.mode === "firebase" && dbInstance) {
+        try {
+          const docRef = doc(dbInstance, "artifacts", state.appId, "public", "data", "queue_tickets", ticketId);
+          await updateDoc(docRef, { status: nextStatus });
+          return;
+        } catch (err) {
+          console.error("Firestore updateDoc error:", err);
+        }
+      }
+
+      const updated = state.tickets.map((t) => (t.id === ticketId ? { ...t, status: nextStatus } : t));
+      writeLocalTickets(updated);
+      state.tickets = updated;
+      renderAll();
+    }
+
+    async function clearAllTickets() {
+      if (state.mode === "firebase" && dbInstance) {
+        try {
+          const colRef = getTicketsCollectionRef();
+          const snap = await getDocs(colRef);
+          const deletions = snap.docs.map((d) => deleteDoc(d.ref));
+          await Promise.all(deletions);
+          state.activeTicketId = null;
+          state.lastSubmittedTicketId = null;
+          return;
+        } catch (err) {
+          console.error("Firestore clear error:", err);
+        }
+      }
+
+      writeLocalTickets([]);
+      state.tickets = [];
+      state.activeTicketId = null;
+      state.lastSubmittedTicketId = null;
+      renderAll();
+    }
+
+    async function connectFirebase(configObj, appIdVal) {
+      if (state.unsubscribeSnapshot) {
+        state.unsubscribeSnapshot();
+        state.unsubscribeSnapshot = null;
+      }
+
+      for (const app of getApps()) {
+        try {
+          await deleteApp(app);
+        } catch (e) {}
+      }
+
+      const app = initializeApp(configObj);
+      dbInstance = getFirestore(app);
+      const auth = getAuth(app);
+
+      await new Promise((resolve) => {
+        const unsub = onAuthStateChanged(auth, async (user) => {
+          if (user) {
+            unsub();
+            resolve();
+          } else {
+            try {
+              await signInAnonymously(auth);
+            } catch (e) {}
+          }
+        });
+      });
+
+      state.mode = "firebase";
+      state.appId = (appIdVal || DEFAULT_APP_ID).trim() || DEFAULT_APP_ID;
+      state.firebaseConfig = configObj;
+      updateSyncUi(true);
+
+      const colRef = getTicketsCollectionRef();
+      const q = query(colRef, orderBy("submittedAt", "asc"));
+      state.unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
+        const list = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...d.data()
+        }));
+        state.tickets = list;
+        renderAll();
+      }, (err) => {
+        console.error("Snapshot listener error:", err);
+        updateSyncUi(false, "Lỗi lắng nghe Firestore. Kiểm tra cấu hình hoặc Firestore Rules.");
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Queue Actions: Call Next, Complete, Skip, Simulate, Export, Reset
+    // -----------------------------------------------------------------------
+    window.callNextInQueue = async function () {
+      const ranked = computeRankedTickets(state.tickets);
+      const currentServing = ranked.find((t) => t.status === "serving");
+      if (currentServing) {
+        await updateTicketStatus(currentServing.id, "done");
+      }
+
+      const nextWaiting = ranked.find((t) => t.status === "waiting");
+      if (!nextWaiting) {
+        state.activeTicketId = null;
+        renderAll();
+        showToast("Không còn tài xế nào đang chờ");
+        return;
+      }
+
+      state.activeTicketId = nextWaiting.id;
+      await updateTicketStatus(nextWaiting.id, "serving");
+      await playCallChime();
+      showToast(`Đang gọi ${nextWaiting.formattedQueueNumber} - ${nextWaiting.name}`);
+    };
+
+    window.callSpecificTicket = async function (ticketId) {
+      const ranked = computeRankedTickets(state.tickets);
+      const currentServing = ranked.find((t) => t.status === "serving" && t.id !== ticketId);
+      if (currentServing) {
+        await updateTicketStatus(currentServing.id, "done");
+      }
+      state.activeTicketId = ticketId;
+      await updateTicketStatus(ticketId, "serving");
+      await playCallChime();
+      const target = ranked.find((t) => t.id === ticketId);
+      if (target) showToast(`Đang gọi ${target.formattedQueueNumber} - ${target.name}`);
+    };
+
+    window.completeActiveTicket = async function () {
+      const ranked = computeRankedTickets(state.tickets);
+      const active = ranked.find((t) => t.status === "serving") || ranked.find((t) => t.id === state.activeTicketId);
+      if (!active) return;
+      await updateTicketStatus(active.id, "done");
+      if (state.activeTicketId === active.id) state.activeTicketId = null;
+      showToast(`Đã hoàn tất ${active.formattedQueueNumber}`);
+    };
+
+    window.skipActiveTicket = async function () {
+      const ranked = computeRankedTickets(state.tickets);
+      const active = ranked.find((t) => t.status === "serving") || ranked.find((t) => t.id === state.activeTicketId);
+      if (!active) return;
+      await updateTicketStatus(active.id, "skipped");
+      if (state.activeTicketId === active.id) state.activeTicketId = null;
+      showToast(`Đã bỏ qua ${active.formattedQueueNumber}`);
+    };
+
+    window.simulateQrScan = async function () {
+      const sampleNames = ["Nguyễn Văn Hùng", "Trần Minh Đức", "Lê Hoàng Nam", "Phạm Quốc Anh", "Vũ Thành Long"];
+      const samplePhones = ["0912345671", "0987654322", "0903456783", "0934567894", "0978123455"];
+      const idx = state.tickets.length % sampleNames.length;
+      const now = Date.now();
+      const created = await addTicketRecord({
+        name: sampleNames[idx],
+        phone: samplePhones[idx],
+        submittedAt: now
+      });
+      const ranked = computeRankedTickets(state.tickets);
+      const item = ranked.find((t) => t.id === created.id);
+      showToast(`Đã cấp ${item ? item.formattedQueueNumber : "STT"} lúc ${formatTimeWithMs(now)}`);
     };
 
     window.setFilter = function (filterName) {
       state.filter = filterName;
-      ['all', 'waiting', 'done'].forEach((f) => {
-        const btn = document.getElementById(`filter${f.charAt(0).toUpperCase() + f.slice(1)}`);
+      const buttons = {
+        all: document.getElementById("filterAll"),
+        waiting: document.getElementById("filterWaiting"),
+        done: document.getElementById("filterDone")
+      };
+      Object.entries(buttons).forEach(([key, btn]) => {
         if (!btn) return;
-        if (f === filterName) {
-          btn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#EE4D2D] text-white shadow-sm';
-        } else {
-          btn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-[#6E1605] hover:text-[#D73211]';
-        }
+        const active = key === filterName;
+        btn.className = active
+          ? "filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#EE4D2D] text-white shadow-sm"
+          : "filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-[#6E1605] hover:text-[#D73211]";
       });
-      renderTable();
+      renderQueueTable(computeRankedTickets(state.tickets));
     };
 
-    // Reset Modal Controls
+    window.exportQueueCsv = function () {
+      const ranked = computeRankedTickets(state.tickets);
+      const headers = ["STT", "Kho", "Timestamp_ms", "Thoi_gian_submit", "Ten_tai_xe", "So_dien_thoai", "Trang_thai"];
+      const rows = ranked.map((t) => [
+        t.formattedQueueNumber,
+        `"${(t.warehouse || state.warehouse).replace(/"/g, '""')}"`,
+        t.submittedAt,
+        `"${formatTimeWithMs(t.submittedAt)} ${formatDateVi(t.submittedAt)}"`,
+        `"${(t.name || "").replace(/"/g, '""')}"`,
+        `"${(t.phone || "").replace(/"/g, '""')}"`,
+        t.status
+      ]);
+      const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `hang-cho-kho-${formatDateVi(Date.now()).replace(/\//g, "-")}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Đã xuất file CSV");
+    };
+
     window.openResetModal = function () {
-      const modal = document.getElementById('resetModal');
+      const modal = document.getElementById("resetModal");
       if (modal) {
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
       }
     };
 
     window.closeResetModal = function () {
-      const modal = document.getElementById('resetModal');
+      const modal = document.getElementById("resetModal");
       if (modal) {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
       }
     };
 
     window.confirmResetQueue = async function () {
-      await persistClearAllTickets();
-      activeDriverTicketId = null;
-      resetMobileCheckinForm();
+      await clearAllTickets();
       closeResetModal();
-      showToast('Đã reset số thứ tự ca mới về #001', 'warn');
+      resetMobileCheckinForm();
+      showToast("Đã reset số thứ tự ca mới");
     };
 
-    // Export CSV
-    window.exportQueueCsv = function () {
-      const sorted = getSortedTickets();
-      const headers = ['STT', 'Thời gian submit', 'ISO Timestamp', 'Tên tài xế', 'Số điện thoại', 'Trạng thái'];
-      const rows = sorted.map((t) => [
-        formatQueueCode(t.queueNumber),
-        t.timestampDisplay,
-        t.timestampIso,
-        `"${(t.name || '').replace(/"/g, '""')}"`,
-        `"${(t.phone || '').replace(/"/g, '""')}"`,
-        getStatusLabel(t.status)
-      ]);
-      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `stt-tai-xe-kho-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Đã xuất file CSV theo thời gian submit sớm nhất', 'success');
-    };
+    // -----------------------------------------------------------------------
+    // Mobile Check-In Submit & Ticket Display
+    // -----------------------------------------------------------------------
+    window.handleMobileCheckinSubmit = async function (event) {
+      if (event) event.preventDefault();
+      const nameEl = document.getElementById("inputDriverName");
+      const phoneEl = document.getElementById("inputDriverPhone");
+      const errEl = document.getElementById("mobileFormError");
 
-    // =========================================================================
-    // 6. QR CODE GENERATOR (?mode=driver&wh=...) & TAB SWITCHING
-    // =========================================================================
-    function buildCheckinUrl(warehouseCode) {
-      const baseUrl = `${window.location.origin}${window.location.pathname}`;
-      const params = new URLSearchParams({
-        mode: 'driver',
-        wh: warehouseCode || 'Kho 4H Long Bien'
+      const nameVal = (nameEl?.value || "").trim();
+      const phoneVal = (phoneEl?.value || "").trim();
+      const cleanPhone = phoneVal.replace(/[^\d+]/g, "");
+
+      if (!nameVal || cleanPhone.length < 8) {
+        if (errEl) errEl.classList.remove("hidden");
+        return;
+      }
+      if (errEl) errEl.classList.add("hidden");
+
+      // Save driver profile automatically so future scans do not require re-typing
+      saveDriverProfile(nameVal, phoneVal);
+
+      const submittedAt = Date.now();
+      const created = await addTicketRecord({
+        name: nameVal,
+        phone: phoneVal,
+        submittedAt
       });
-      return `${baseUrl}?${params.toString()}`;
+
+      state.lastSubmittedTicketId = created.id;
+      renderMobileTicketResult();
+      showToast("Đã ghi nhận check-in & cấp số thứ tự");
+    };
+
+    window.resetMobileCheckinForm = function () {
+      const formBox = document.getElementById("mobileCheckinFormBox");
+      const resultBox = document.getElementById("mobileTicketResultBox");
+      if (formBox) formBox.classList.remove("hidden");
+      if (resultBox) resultBox.classList.add("hidden");
+      applySavedDriverProfileToInputs();
+    };
+
+    function renderMobileTicketResult() {
+      if (!state.lastSubmittedTicketId) return;
+      const ranked = computeRankedTickets(state.tickets);
+      const myTicket = ranked.find((t) => t.id === state.lastSubmittedTicketId);
+      if (!myTicket) return;
+
+      const formBox = document.getElementById("mobileCheckinFormBox");
+      const resultBox = document.getElementById("mobileTicketResultBox");
+      if (formBox) formBox.classList.add("hidden");
+      if (resultBox) resultBox.classList.remove("hidden");
+
+      const aheadCount = ranked.filter(
+        (t) => t.status === "waiting" && Number(t.submittedAt) < Number(myTicket.submittedAt)
+      ).length;
+
+      document.getElementById("ticketQueueNumber").textContent = myTicket.formattedQueueNumber;
+      document.getElementById("ticketAheadCount").textContent = String(aheadCount);
+      document.getElementById("ticketName").textContent = myTicket.name;
+      document.getElementById("ticketPhone").textContent = myTicket.phone;
+      document.getElementById("ticketTimestamp").textContent = formatTimeWithMs(myTicket.submittedAt);
+
+      const badge = document.getElementById("ticketLiveStatusBadge");
+      if (badge) {
+        const statusMap = {
+          waiting: "Đang chờ",
+          serving: "Đang gọi",
+          done: "Hoàn tất",
+          skipped: "Đã bỏ qua"
+        };
+        badge.textContent = statusMap[myTicket.status] || "Đang chờ";
+      }
     }
 
-    window.updateQrCode = function () {
-      const whInput = document.getElementById('qrWarehouseInput');
-      const noteInput = document.getElementById('qrNoteInput');
-      const targetUrlInput = document.getElementById('qrTargetUrl');
-      const posterWh = document.getElementById('posterWarehouseLabel');
-      const posterNote = document.getElementById('posterNoteLabel');
-      const mobileWh = document.getElementById('mobileWarehouseTag');
-      const container = document.getElementById('qrcodeContainer');
+    // -----------------------------------------------------------------------
+    // Rendering Board & Table
+    // -----------------------------------------------------------------------
+    function renderAll() {
+      const ranked = computeRankedTickets(state.tickets);
 
-      const whCode = (whInput?.value || 'Kho 4H Long Bien').trim();
-      const noteText = (noteInput?.value || 'Tài xế ghi nhớ số thứ tự của mình, xếp hàng chờ lượt').trim();
-      const url = buildCheckinUrl(whCode);
+      const waitingList = ranked.filter((t) => t.status === "waiting");
+      const servingList = ranked.filter((t) => t.status === "serving");
+      const doneList = ranked.filter((t) => t.status === "done");
 
-      if (targetUrlInput) targetUrlInput.value = url;
-      if (posterWh) posterWh.textContent = whCode;
-      if (posterNote) posterNote.textContent = noteText;
-      if (mobileWh) mobileWh.textContent = whCode;
+      document.getElementById("statWaiting").textContent = String(waitingList.length);
+      document.getElementById("statServing").textContent = String(servingList.length);
+      document.getElementById("statDone").textContent = String(doneList.length);
 
-      if (container && typeof QRCode !== 'undefined') {
-        container.innerHTML = '';
-        new QRCode(container, {
-          text: url,
-          width: 210,
-          height: 210,
-          colorDark: '#1E1410',
-          colorLight: '#ffffff',
-          correctLevel: QRCode.CorrectLevel.H
-        });
-      }
-    };
+      document.getElementById("countAll").textContent = String(ranked.length);
+      document.getElementById("countWaiting").textContent = String(waitingList.length);
+      document.getElementById("countDone").textContent = String(doneList.length);
 
-    window.copyQrUrl = function () {
-      const input = document.getElementById('qrTargetUrl');
-      if (!input) return;
-      input.select();
-      input.setSelectionRange(0, 99999);
-      try {
-        document.execCommand('copy');
-        showToast('Đã sao chép đường dẫn QR tài xế (?mode=driver)', 'success');
-      } catch (e) {
-        showToast('Không thể tự động sao chép', 'warn');
-      }
-    };
+      const activeTicket = servingList[0] || ranked.find((t) => t.id === state.activeTicketId) || null;
+      const numEl = document.getElementById("activeQueueNumber");
+      const nameEl = document.getElementById("activeParticipantName");
+      const metaEl = document.getElementById("activeParticipantMeta");
+      const tsBadge = document.getElementById("activeTimestampBadge");
+      const tsVal = document.getElementById("activeTimestampValue");
+      const btnComplete = document.getElementById("btnCompleteCurrent");
+      const btnSkip = document.getElementById("btnSkipCurrent");
 
-    window.switchTab = function (tabName) {
-      const views = {
-        board: document.getElementById('viewBoard'),
-        qr: document.getElementById('viewQr'),
-        mobile: document.getElementById('viewMobile')
-      };
-      const tabs = {
-        board: document.getElementById('tabBoard'),
-        qr: document.getElementById('tabQr'),
-        mobile: document.getElementById('tabMobile')
-      };
-
-      Object.keys(views).forEach((key) => {
-        if (views[key]) {
-          views[key].classList.toggle('hidden', key !== tabName);
-        }
-        if (tabs[key]) {
-          if (key === tabName) {
-            tabs[key].className = 'tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap bg-white text-[#D73211] shadow';
-          } else {
-            tabs[key].className = 'tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap bg-[#D73211] text-white hover:bg-[#FF5722] border border-[#FF7337]/60';
-          }
-        }
-      });
-
-      if (tabName === 'qr') {
-        updateQrCode();
-      }
-    };
-
-    // =========================================================================
-    // 7. RENDERING FUNCTIONS
-    // =========================================================================
-    function renderStatsAndSpotlight() {
-      const sorted = getSortedTickets();
-      const waiting = sorted.filter((t) => t.status === 'waiting');
-      const serving = sorted.find((t) => t.status === 'serving');
-      const done = sorted.filter((t) => t.status === 'done' || t.status === 'skipped');
-
-      document.getElementById('statWaiting').textContent = String(waiting.length);
-      document.getElementById('statServing').textContent = String(serving ? 1 : 0);
-      document.getElementById('statDone').textContent = String(done.length);
-
-      document.getElementById('countAll').textContent = String(sorted.length);
-      document.getElementById('countWaiting').textContent = String(waiting.length);
-      document.getElementById('countDone').textContent = String(done.length);
-
-      const numEl = document.getElementById('activeQueueNumber');
-      const nameEl = document.getElementById('activeParticipantName');
-      const metaEl = document.getElementById('activeParticipantMeta');
-      const tsBadge = document.getElementById('activeTimestampBadge');
-      const tsVal = document.getElementById('activeTimestampValue');
-      const btnComplete = document.getElementById('btnCompleteCurrent');
-      const btnSkip = document.getElementById('btnSkipCurrent');
-
-      if (serving) {
-        numEl.textContent = formatQueueCode(serving.queueNumber);
-        nameEl.textContent = serving.name;
-        metaEl.textContent = `SĐT: ${serving.phone}`;
-        tsBadge.classList.remove('hidden');
-        tsVal.textContent = serving.timestampDisplay;
+      if (activeTicket) {
+        numEl.textContent = activeTicket.formattedQueueNumber;
+        nameEl.textContent = activeTicket.name;
+        metaEl.textContent = `SĐT: ${activeTicket.phone} • Submit: ${formatTimeWithMs(activeTicket.submittedAt)}`;
+        tsBadge.classList.remove("hidden");
+        tsVal.textContent = formatTimeWithMs(activeTicket.submittedAt);
         btnComplete.disabled = false;
         btnSkip.disabled = false;
       } else {
-        numEl.textContent = '---';
-        nameEl.textContent = waiting.length > 0
-          ? `Chờ gọi tiếp: ${formatQueueCode(waiting[0].queueNumber)} • ${waiting[0].name}`
-          : 'Chưa có tài xế nào đang chờ';
-        metaEl.textContent = waiting.length > 0
-          ? `SĐT: ${waiting[0].phone} • Submit sớm nhất: ${waiting[0].timestampDisplay}`
-          : 'Tài xế quét QR điền Tên + SĐT để tự sinh STT';
-        tsBadge.classList.add('hidden');
+        const nextUp = waitingList[0];
+        numEl.textContent = "---";
+        if (nextUp) {
+          nameEl.textContent = `Chờ gọi tiếp: ${nextUp.formattedQueueNumber} • ${nextUp.name}`;
+          metaEl.textContent = `SĐT: ${nextUp.phone} • Submit sớm nhất: ${formatTimeWithMs(nextUp.submittedAt)}`;
+        } else {
+          nameEl.textContent = "Chưa có tài xế nào đang chờ";
+          metaEl.textContent = 'Nhấn "Gọi số tiếp theo" hoặc chờ tài xế quét QR';
+        }
+        tsBadge.classList.add("hidden");
         btnComplete.disabled = true;
         btnSkip.disabled = true;
       }
+
+      renderQueueTable(ranked);
+      renderMobileTicketResult();
     }
 
-    function renderTable() {
-      const tbody = document.getElementById('queueTableBody');
-      const emptyState = document.getElementById('emptyQueueState');
+    function renderQueueTable(ranked) {
+      const tbody = document.getElementById("queueTableBody");
+      const emptyState = document.getElementById("emptyQueueState");
       if (!tbody || !emptyState) return;
 
-      const sorted = getSortedTickets();
-      const filtered = sorted.filter((t) => {
-        if (state.filter === 'waiting') return t.status === 'waiting' || t.status === 'serving';
-        if (state.filter === 'done') return t.status === 'done' || t.status === 'skipped';
-        return true;
-      });
+      let filtered = ranked;
+      if (state.filter === "waiting") {
+        filtered = ranked.filter((t) => t.status === "waiting" || t.status === "serving");
+      } else if (state.filter === "done") {
+        filtered = ranked.filter((t) => t.status === "done" || t.status === "skipped");
+      }
 
       if (filtered.length === 0) {
-        tbody.innerHTML = '';
-        emptyState.classList.remove('hidden');
+        tbody.innerHTML = "";
+        emptyState.classList.remove("hidden");
         return;
       }
 
-      emptyState.classList.add('hidden');
+      emptyState.classList.add("hidden");
+      tbody.innerHTML = filtered.map((t) => {
+        let statusBadge = "";
+        let actionButtons = "";
 
-      tbody.innerHTML = filtered.map((ticket) => {
-        const isServing = ticket.status === 'serving';
-        const isWaiting = ticket.status === 'waiting';
-        const isDone = ticket.status === 'done';
-        const isSkipped = ticket.status === 'skipped';
-
-        const rowBg = isServing
-          ? 'bg-[#FFF3F0]'
-          : isDone || isSkipped
-          ? 'bg-[#FFF3F0]/45 text-[#A82006]'
-          : 'hover:bg-[#FFF3F0]/60';
-
-        let statusBadge = '';
-        if (isServing) {
-          statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#EE4D2D] text-white">● Đang gọi</span>`;
-        } else if (isWaiting) {
-          statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FFF3F0] text-[#D73211] border border-[#FF7337]/60">Đang chờ</span>`;
-        } else if (isDone) {
-          statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FFD6CC] text-[#6E1605]">✓ Hoàn tất</span>`;
-        } else {
-          statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[#A82006] text-white">Bỏ qua</span>`;
-        }
-
-        let actionButtons = '';
-        if (isWaiting) {
+        if (t.status === "serving") {
+          statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#EE4D2D] text-white">● Đang gọi</span>`;
           actionButtons = `
-            <div class="inline-flex items-center gap-1.5">
-              <button onclick="callSpecificTicket('${ticket.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#EE4D2D] hover:bg-[#D73211] text-white transition">
-                Gọi số
-              </button>
-              <button onclick="skipTicketById('${ticket.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] border border-[#FF7337]/50 transition">
-                Bỏ qua
-              </button>
-            </div>
+            <button onclick="updateTicketStatus('${t.id}', 'done')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#D73211] hover:bg-[#A82006] text-white transition">Hoàn tất</button>
+            <button onclick="updateTicketStatus('${t.id}', 'skipped')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] border border-[#FF7337]/50 transition">Bỏ qua</button>
           `;
-        } else if (isServing) {
+        } else if (t.status === "waiting") {
+          statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FFF3F0] text-[#D73211] border border-[#FF7337]/50">Đang chờ</span>`;
           actionButtons = `
-            <div class="inline-flex items-center gap-1.5">
-              <button onclick="markTicketDone('${ticket.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#D73211] hover:bg-[#A82006] text-white transition">
-                Hoàn tất
-              </button>
-              <button onclick="skipTicketById('${ticket.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] border border-[#FF7337]/50 transition">
-                Bỏ qua
-              </button>
-            </div>
+            <button onclick="callSpecificTicket('${t.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#EE4D2D] hover:bg-[#D73211] text-white transition">Gọi số</button>
+            <button onclick="updateTicketStatus('${t.id}', 'skipped')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] border border-[#FF7337]/50 transition">Bỏ qua</button>
+          `;
+        } else if (t.status === "done") {
+          statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Hoàn tất</span>`;
+          actionButtons = `
+            <button onclick="updateTicketStatus('${t.id}', 'waiting')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] border border-[#FF7337]/40 transition">Xếp lại</button>
           `;
         } else {
+          statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-stone-100 text-stone-600 border border-stone-200">Đã bỏ qua</span>`;
           actionButtons = `
-            <button onclick="requeueTicket('${ticket.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#D73211] border border-[#FF7337]/50 transition">
-              Xếp lại
-            </button>
+            <button onclick="updateTicketStatus('${t.id}', 'waiting')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] border border-[#FF7337]/40 transition">Gọi lại</button>
           `;
         }
 
         return `
-          <tr class="${rowBg} transition-colors">
-            <td class="py-3 px-4 font-mono text-base font-extrabold text-[#1E1410] tabular-nums">
-              ${formatQueueCode(ticket.queueNumber)}
+          <tr class="${t.status === "serving" ? "bg-[#FFF3F0]" : "hover:bg-[#FFF3F0]/50"} transition">
+            <td class="py-3 px-4 font-mono font-extrabold text-base text-[#D73211] tabular-nums">${t.formattedQueueNumber}</td>
+            <td class="py-3 px-4 font-mono text-xs text-[#6E1605] tabular-nums">
+              <div class="font-bold text-[#1E1410]">${formatTimeWithMs(t.submittedAt)}</div>
+              <div>${formatDateVi(t.submittedAt)}</div>
             </td>
-            <td class="py-3 px-4 font-mono text-xs sm:text-sm font-bold text-[#D73211] tabular-nums">
-              <div>${ticket.timestampDisplay}</div>
-              <div class="text-[11px] font-normal text-[#A82006]">${ticket.dateDisplay || ''}</div>
-            </td>
-            <td class="py-3 px-4 font-bold text-[#1E1410]">
-              ${ticket.name}
-            </td>
-            <td class="py-3 px-4 font-mono text-xs sm:text-sm font-semibold text-[#6E1605] tabular-nums">
-              ${ticket.phone}
-            </td>
-            <td class="py-3 px-4">
-              ${statusBadge}
-            </td>
-            <td class="py-3 px-4 text-right whitespace-nowrap">
-              ${actionButtons}
-            </td>
+            <td class="py-3 px-4 font-bold text-[#1E1410]">${escapeHtml(t.name)}</td>
+            <td class="py-3 px-4 font-mono text-xs font-semibold text-[#1E1410] tabular-nums">${escapeHtml(t.phone)}</td>
+            <td class="py-3 px-4">${statusBadge}</td>
+            <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">${actionButtons}</td>
           </tr>
         `;
-      }).join('');
+      }).join("");
     }
 
-    function renderDriverResultIfActive() {
-      if (!activeDriverTicketId) return;
-      const found = state.tickets.find((t) => t.id === activeDriverTicketId);
-      if (found) {
-        updateDriverResultCard(found);
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // -----------------------------------------------------------------------
+    // Cloud Config Modal
+    // -----------------------------------------------------------------------
+    window.openCloudConfigModal = function () {
+      const modal = document.getElementById("cloudConfigModal");
+      const appIdInput = document.getElementById("cloudAppIdInput");
+      const jsonInput = document.getElementById("cloudFirebaseJsonInput");
+      const errEl = document.getElementById("cloudConfigError");
+      if (errEl) errEl.classList.add("hidden");
+      if (appIdInput) appIdInput.value = state.appId || DEFAULT_APP_ID;
+      if (jsonInput && state.firebaseConfig) {
+        jsonInput.value = JSON.stringify(state.firebaseConfig, null, 2);
       }
-    }
+      if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+    };
 
-    function renderAll() {
-      renderStatsAndSpotlight();
-      renderTable();
-      renderDriverResultIfActive();
-    }
+    window.closeCloudConfigModal = function () {
+      const modal = document.getElementById("cloudConfigModal");
+      if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+    };
 
-    // =========================================================================
-    // 8. INITIALIZATION & DRIVER QR URL (?mode=driver&wh=...)
-    // =========================================================================
-    window.addEventListener('DOMContentLoaded', async () => {
-      updateLiveClock();
-      setInterval(updateLiveClock, 1000);
+    window.dismissCloudBanner = function () {
+      const banner = document.getElementById("cloudSetupBanner");
+      if (banner) banner.classList.add("hidden");
+    };
 
-      const params = new URLSearchParams(window.location.search);
-      const modeParam = params.get('mode');
-      const whParam = params.get('wh') || params.get('warehouse');
+    window.saveCloudConfigFromModal = async function () {
+      const appIdInput = document.getElementById("cloudAppIdInput");
+      const jsonInput = document.getElementById("cloudFirebaseJsonInput");
+      const errEl = document.getElementById("cloudConfigError");
 
-      if (whParam) {
-        const whInput = document.getElementById('qrWarehouseInput');
-        if (whInput) whInput.value = whParam;
+      const appIdVal = (appIdInput?.value || DEFAULT_APP_ID).trim() || DEFAULT_APP_ID;
+      const rawJson = (jsonInput?.value || "").trim();
+
+      let parsedConfig = null;
+      try {
+        parsedConfig = JSON.parse(rawJson);
+      } catch (e) {
+        if (errEl) {
+          errEl.textContent = "JSON cấu hình Firebase chưa hợp lệ. Hãy kiểm tra lại dấu ngoặc và dấu phẩy.";
+          errEl.classList.remove("hidden");
+        }
+        return;
       }
 
+      if (!parsedConfig || !parsedConfig.apiKey || !parsedConfig.projectId) {
+        if (errEl) {
+          errEl.textContent = "JSON cấu hình cần có tối thiểu apiKey và projectId.";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+
+      try {
+        localStorage.setItem(CLOUD_CONFIG_STORAGE_KEY, JSON.stringify({
+          appId: appIdVal,
+          config: parsedConfig
+        }));
+      } catch (e) {}
+
+      try {
+        await connectFirebase(parsedConfig, appIdVal);
+        closeCloudConfigModal();
+        showToast("Đã kết nối Firebase trực tiếp");
+      } catch (e) {
+        if (errEl) {
+          errEl.textContent = `Không kết nối được Firebase: ${e.message || e}`;
+          errEl.classList.remove("hidden");
+        }
+      }
+    };
+
+    window.useLocalFallbackMode = function () {
+      if (state.unsubscribeSnapshot) {
+        state.unsubscribeSnapshot();
+        state.unsubscribeSnapshot = null;
+      }
+      dbInstance = null;
+      state.mode = "local";
+      try {
+        localStorage.removeItem(CLOUD_CONFIG_STORAGE_KEY);
+      } catch (e) {}
+      state.tickets = readLocalTickets();
+      updateSyncUi(false);
+      renderAll();
+      closeCloudConfigModal();
+      showToast("Đã chuyển sang chế độ cục bộ");
+    };
+
+    // -----------------------------------------------------------------------
+    // Initialization
+    // -----------------------------------------------------------------------
+    async function initApp() {
+      updateClock();
+      setInterval(updateClock, 1000);
+
+      const badge = document.getElementById("warehouseBadge");
+      const posterWh = document.getElementById("posterWarehouseLabel");
+      const posterNote = document.getElementById("posterNoteLabel");
+      const mobileWh = document.getElementById("mobileWarehouseTag");
+      const qrWhInput = document.getElementById("qrWarehouseInput");
+      const qrNoteInput = document.getElementById("qrNoteInput");
+
+      if (badge) badge.textContent = state.warehouse;
+      if (posterWh) posterWh.textContent = state.warehouse;
+      if (posterNote) posterNote.textContent = DEFAULT_NOTE;
+      if (mobileWh) mobileWh.textContent = state.warehouse;
+      if (qrWhInput) qrWhInput.value = state.warehouse;
+      if (qrNoteInput) qrNoteInput.value = DEFAULT_NOTE;
+
+      applySavedDriverProfileToInputs();
+
+      const nameEl = document.getElementById("inputDriverName");
+      const phoneEl = document.getElementById("inputDriverPhone");
+      if (nameEl) nameEl.addEventListener("change", () => saveDriverProfile(nameEl.value, phoneEl?.value || ""));
+      if (phoneEl) phoneEl.addEventListener("change", () => saveDriverProfile(nameEl?.value || "", phoneEl.value));
+
+      state.tickets = readLocalTickets();
+      renderAll();
       updateQrCode();
-      await initStorage();	
 
-      if (modeParam === 'driver' || params.get('checkin') === '1') {
-        switchTab('mobile');
+      let savedCloud = null;
+      try {
+        const rawCloud = localStorage.getItem(CLOUD_CONFIG_STORAGE_KEY);
+        if (rawCloud) savedCloud = JSON.parse(rawCloud);
+      } catch (e) {}
+
+      if (savedCloud && savedCloud.config && savedCloud.config.apiKey && savedCloud.config.projectId) {
+        try {
+          await connectFirebase(savedCloud.config, savedCloud.appId || DEFAULT_APP_ID);
+        } catch (err) {
+          console.error("Auto connect Firebase failed:", err);
+          updateSyncUi(false, "Không tự kết nối được Firebase đã lưu. Bấm Thiết lập Firebase để kiểm tra.");
+        }
+      } else {
+        updateSyncUi(false);
       }
-    });
+
+      if (initialMode === "driver") {
+        switchTab("mobile");
+      }
+    }
+
+    initApp();
   </script>
 </body>
 </html>
