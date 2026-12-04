@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Check-In Kho & Cấp Số Thứ Tự QR (FIFO Timestamp)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono for crisp tabular numbers -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- QRCode.js via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Tone.js for subtle industrial chime notifications -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            logistics: {
+              navy: '#9A1D06',
+              slate: '#B8250A',
+              blue: '#D73211',
+              amber: '#FF7337',
+              safety: '#FF5722',
+            },
+            shopee: {
+              bg: '#EE4D2D',
+              dark: '#D73211',
+              deep: '#A82006',
+              bright: '#FF5722',
+              light: '#FF7337',
+              tint: '#FFF3F0',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #EE4D2D;
+      color: #1E1410;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom scrollbar for queue table/lists */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #FFD6CC;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D73211;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #A82006;
+    }
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+      }
+      .print-only-card {
+        box-shadow: none !important;
+        border: 2px solid #D73211 !important;
+        margin: 0 auto !important;
+        max-width: 100% !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#EE4D2D] text-[#1E1410]">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-[#EE4D2D] text-white border-b border-[#FF7337] sticky top-0 z-30 shadow-sm no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+        <!-- Brand & Warehouse Badge -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-white text-[#EE4D2D] flex items-center justify-center font-extrabold text-lg shadow-md border border-[#FF7337]">
+            QR
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">HỆ THỐNG SỐ THỨ TỰ KHO</h1>
+              <span id="warehouseBadge" class="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-[#D73211] text-white border border-[#FF7337]">
+                CỬA 01 • LÙI 1.5M
+              </span>
+            </div>
+            <p class="text-xs text-[#FFF3F0]">Tự động cấp STT &amp; sắp xếp theo Timestamp (FIFO)</p>
+          </div>
+        </div>
+
+        <!-- Live Clock & Sync Status -->
+        <div class="flex items-center gap-3">
+          <div id="syncStatusPill" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#D73211] text-white border border-[#FF7337]">
+            <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+            <span id="syncStatusText">Đang đồng bộ trực tiếp</span>
+          </div>
+          <div class="text-right bg-[#D73211] px-3 py-1.5 rounded-xl border border-[#FF7337] shadow-xs">
+            <div id="liveClockTime" class="font-mono text-sm sm:text-base font-bold text-white tabular-nums">--:--:--</div>
+            <div id="liveClockDate" class="text-[11px] text-[#FFF3F0] tabular-nums">--/--/----</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mode Tabs -->
+      <nav class="flex items-center gap-1.5 sm:gap-2 pt-1 pb-2.5 overflow-x-auto" aria-label="Chế độ làm việc">
+        <button id="tabBoard" onclick="switchTab('board')" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap bg-white text-[#D73211] shadow">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h18M3 10h18M3 16h12M3 22h12" />
+          </svg>
+          <span>Bảng điều phối (STT &amp; Timestamp)</span>
+        </button>
+
+        <button id="tabQr" onclick="switchTab('qr')" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap bg-[#D73211] text-white hover:bg-[#FF5722] border border-[#FF7337]/60">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2v3h-2v-3zm4-3h2v2h-2v-2zm0 4h2v2h-2v-2z" />
+          </svg>
+          <span>Mã QR Check-in (In / Dán cửa)</span>
+        </button>
+
+        <button id="tabMobile" onclick="switchTab('mobile')" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap bg-[#D73211] text-white hover:bg-[#FF5722] border border-[#FF7337]/60">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          </svg>
+          <span>Giao diện quét điện thoại (Test)</span>
+        </button>
+
+        <button id="btnOpenCloudModal" onclick="openCloudConfigModal()" class="ml-auto flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#D73211] hover:bg-[#FF5722] text-white border border-[#FF7337] transition whitespace-nowrap">
+          <span>☁️</span>
+          <span>Cấu hình Cloud</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Multi-Device Cloud Setup / Status Banner -->
+  <div id="cloudSetupBanner" class="bg-[#FFF3F0] border-b border-[#FF7337]/50 text-[#6E1605] no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
+      <div class="flex items-start sm:items-center gap-2.5">
+        <span id="cloudBannerIcon" class="text-base shrink-0">⚠️</span>
+        <p id="cloudBannerText" class="font-medium">
+          Đang dùng <strong>chế độ dự phòng cục bộ trên thiết bị này</strong>. Để điện thoại tài xế quét QR và tự đẩy số trực tiếp lên màn hình admin kho, hãy cấu hình Firebase hoặc mở cùng đường dẫn có chia sẻ dữ liệu.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+        <button onclick="openCloudConfigModal()" class="px-3 py-1.5 rounded-lg font-bold text-xs bg-[#EE4D2D] hover:bg-[#D73211] text-white transition">
+          Thiết lập Firebase
+        </button>
+        <button onclick="dismissCloudBanner()" class="px-2 py-1 rounded-lg text-xs font-semibold text-[#A82006] hover:bg-[#FFD6CC] transition" title="Ẩn thông báo">
+          Ẩn
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toast Banner -->
+  <div id="toastBanner" class="fixed bottom-4 right-4 z-50 max-w-sm w-full pointer-events-none opacity-0 translate-y-2 transition-all duration-300 no-print">
+    <div id="toastCard" class="rounded-2xl bg-[#D73211] text-white px-4 py-3 shadow-xl border border-[#FF7337] flex items-center gap-3">
+      <span id="toastDot" class="w-2.5 h-2.5 rounded-full bg-white shrink-0"></span>
+      <p id="toastMessage" class="text-sm font-medium"></p>
+    </div>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 bg-[#EE4D2D]">
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: WAREHOUSE STAFF QUEUE & TIMESTAMP BOARD                       -->
+    <!-- ===================================================================== -->
+    <section id="viewBoard" class="space-y-5">
+
+      <!-- Active Call Spotlight + Quick Actions -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Currently Calling / Processing Card -->
+        <div class="lg:col-span-7 bg-[#D73211] text-white rounded-2xl p-5 sm:p-6 border border-[#FF7337] shadow-lg flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white text-[#D73211] border border-[#FF7337]">
+                <span class="w-2 h-2 rounded-full bg-[#EE4D2D] animate-ping"></span>
+                Đang gọi / xử lý tại kho
+              </span>
+              <h2 class="text-sm text-[#FFF3F0] mt-2">Nhân viên đọc số theo thứ tự Timestamp (sớm nhất trước)</h2>
+            </div>
+
+            <!-- Sound Toggle -->
+            <button id="btnToggleSound" onclick="toggleSound()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#EE4D2D] hover:bg-[#FF5722] text-white border border-[#FF7337] transition" title="Bật/tắt âm thanh thông báo">
+              <span id="soundIcon">🔔</span>
+              <span id="soundLabel">Âm thanh: BẬT</span>
+            </button>
+          </div>
+
+          <div id="activeServingBox" class="my-4 p-4 rounded-2xl bg-[#FFF3F0] text-[#1E1410] border border-[#FF7337]/60 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <div id="activeQueueNumber" class="font-mono text-4xl sm:text-5xl font-extrabold text-[#D73211] tabular-nums tracking-tight">
+                ---
+              </div>
+              <div>
+                <div id="activeParticipantName" class="text-lg sm:text-xl font-bold text-[#1E1410]">Chưa gọi số nào</div>
+                <div id="activeParticipantMeta" class="text-xs sm:text-sm text-[#6E1605] font-mono tabular-nums mt-0.5">
+                  Nhấn "Gọi số tiếp theo" để bắt đầu đọc theo timestamp
+                </div>
+              </div>
+            </div>
+            <div id="activeTimestampBadge" class="hidden px-3 py-2 rounded-xl bg-white border border-[#EE4D2D]/40 text-right">
+              <div class="text-[11px] uppercase tracking-wider text-[#A82006] font-semibold">Timestamp quét</div>
+              <div id="activeTimestampValue" class="font-mono text-sm font-bold text-[#D73211] tabular-nums">--:--:--</div>
+            </div>
+          </div>
+
+          <!-- Action Buttons for Calling / Completing -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="callNextInQueue()" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm bg-white hover:bg-[#FFF3F0] text-[#D73211] shadow-md transition active:scale-[0.99]">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5l7 7-7 7M5 5l7 7-7 7" />
+              </svg>
+              <span>Gọi số tiếp theo</span>
+            </button>
+
+            <button id="btnCompleteCurrent" onclick="completeActiveTicket()" disabled class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-sm bg-[#FF5722] hover:bg-[#FF7337] disabled:opacity-45 disabled:pointer-events-none text-white border border-white/30 transition">
+              <span>✓ Hoàn tất số này</span>
+            </button>
+
+            <button id="btnSkipCurrent" onclick="skipActiveTicket()" disabled class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-semibold text-sm bg-[#A82006] hover:bg-[#8A1904] disabled:opacity-45 disabled:pointer-events-none text-white border border-[#FF7337]/50 transition">
+              <span>Bỏ qua</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Summary & Fast Test / Simulation Controls -->
+        <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-[#FF7337]/50 shadow-md flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold uppercase tracking-wider text-[#D73211]">Tổng quan hàng chờ hôm nay</h3>
+              <span class="text-xs font-mono text-[#A82006]">Auto-Sort: Timestamp ↑ &amp; STT ↑</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 mb-4">
+              <div class="p-3 rounded-xl bg-[#FFF3F0] border border-[#FF7337]/50">
+                <div class="text-xs font-semibold text-[#A82006]">Đang chờ</div>
+                <div id="statWaiting" class="font-mono text-2xl font-extrabold text-[#EE4D2D] tabular-nums mt-0.5">0</div>
+              </div>
+              <div class="p-3 rounded-xl bg-[#FFF3F0] border border-[#EE4D2D]/40">
+                <div class="text-xs font-semibold text-[#D73211]">Đang xử lý</div>
+                <div id="statServing" class="font-mono text-2xl font-extrabold text-[#D73211] tabular-nums mt-0.5">0</div>
+              </div>
+              <div class="p-3 rounded-xl bg-[#FFF3F0] border border-[#FF7337]/50">
+                <div class="text-xs font-semibold text-[#6E1605]">Hoàn tất</div>
+                <div id="statDone" class="font-mono text-2xl font-extrabold text-[#A82006] tabular-nums mt-0.5">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 pt-2 border-t border-[#FFD6CC]">
+            <div class="flex flex-wrap gap-2">
+              <button onclick="simulateQrScan()" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-[#EE4D2D] hover:bg-[#D73211] text-white shadow-sm transition active:scale-[0.99]">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Giả lập quét QR (+STT &amp; Timestamp)</span>
+              </button>
+              <button onclick="switchTab('mobile')" class="px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#D73211] border border-[#FF7337]/50 transition">
+                Mở form quét
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <button onclick="exportQueueCsv()" class="text-[#6E1605] hover:text-[#EE4D2D] font-semibold underline underline-offset-2">
+                Xuất file CSV
+              </button>
+              <button onclick="openResetModal()" class="text-[#D73211] hover:text-[#A82006] font-bold">
+                Reset số thứ tự ca mới
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Queue List Table (Sorted Strictly by Timestamp & Queue Number) -->
+      <div class="bg-white rounded-2xl border border-[#FF7337]/50 shadow-md overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-[#FFD6CC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-[#1E1410]">Danh sách chờ theo Timestamp &amp; Số thứ tự</h3>
+            <p class="text-xs text-[#6E1605]">
+              Hệ thống tự động sắp xếp tăng dần theo <strong class="text-[#D73211]">Timestamp (Giờ:Phút:Giây.ms quét)</strong> và <strong class="text-[#D73211]">Số thứ tự (#)</strong>.
+            </p>
+          </div>
+
+          <!-- Filter Pills -->
+          <div class="flex items-center gap-1.5 bg-[#FFF3F0] p-1 rounded-xl border border-[#FF7337]/40 self-start sm:self-auto">
+            <button id="filterAll" onclick="setFilter('all')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#EE4D2D] text-white shadow-sm">
+              Tất cả (<span id="countAll">0</span>)
+            </button>
+            <button id="filterWaiting" onclick="setFilter('waiting')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-[#6E1605] hover:text-[#D73211]">
+              Chờ gọi (<span id="countWaiting">0</span>)
+            </button>
+            <button id="filterDone" onclick="setFilter('done')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-[#6E1605] hover:text-[#D73211]">
+              Đã xong (<span id="countDone">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-[#FFF3F0] border-b border-[#FFD6CC] text-[11px] font-bold uppercase tracking-wider text-[#A82006]">
+                <th class="py-3 px-4">STT</th>
+                <th class="py-3 px-4">Thời gian submit</th>
+                <th class="py-3 px-4">Tên tài xế</th>
+                <th class="py-3 px-4">Số điện thoại</th>
+                <th class="py-3 px-4">Trạng thái</th>
+                <th class="py-3 px-4 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="queueTableBody" class="divide-y divide-[#FFD6CC]/70 text-sm">
+              <!-- Populated dynamically by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <div id="emptyQueueState" class="hidden py-12 px-4 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-[#FFF3F0] text-[#EE4D2D] border border-[#FF7337]/40 flex items-center justify-center mx-auto mb-3 font-mono font-bold text-lg">
+            QR
+          </div>
+          <p class="text-sm font-semibold text-[#1E1410]">Chưa có lượt quét nào trong danh sách</p>
+          <p class="text-xs text-[#6E1605] mt-1">Nhấn "Giả lập quét QR" hoặc chuyển sang tab "Giao diện quét điện thoại" để tạo số thứ tự mới.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: QR CODE GENERATOR & DOOR POSTER (1.5M SETBACK READY)           -->
+    <!-- ===================================================================== -->
+    <section id="viewQr" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Config Panel -->
+        <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-[#FF7337]/50 shadow-md space-y-4 no-print">
+          <div>
+            <h2 class="text-lg font-bold text-[#1E1410]">Tạo mã QR dán tại cửa kho</h2>
+            <p class="text-xs text-[#6E1605] mt-1">
+              Tài xế hoặc nhân viên dùng camera điện thoại / Zalo quét mã QR này để mở trang lấy số thứ tự ngay lập tức.
+            </p>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">Mã / Tên khu vực kho</label>
+              <input id="qrWarehouseInput" type="text" value="KHO-01-CUA-01" oninput="updateQrCode()" class="w-full px-3.5 py-2.5 rounded-xl border border-[#FF7337]/60 text-sm font-mono text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">Ghi chú vị trí dán (VD: lùi 1.5m tránh mưa)</label>
+              <input id="qrNoteInput" type="text" value="Vị trí dán lùi 1.5m tính từ mép cửa (không mái che)" oninput="updateQrCode()" class="w-full px-3.5 py-2.5 rounded-xl border border-[#FF7337]/60 text-sm text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">Đường dẫn check-in được nhúng trong QR</label>
+              <div class="flex items-center gap-2">
+                <input id="qrTargetUrl" type="text" readonly class="w-full px-3 py-2 rounded-xl bg-[#FFF3F0] border border-[#FF7337]/40 text-xs font-mono text-[#6E1605]" />
+                <button onclick="copyQrUrl()" class="px-3 py-2 rounded-xl bg-[#EE4D2D] hover:bg-[#D73211] text-white text-xs font-semibold shrink-0 transition">
+                  Copy
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-2 flex flex-wrap gap-2.5">
+            <button onclick="window.print()" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-sm bg-[#D73211] hover:bg-[#A82006] text-white shadow transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z" />
+              </svg>
+              <span>In poster mã QR</span>
+            </button>
+
+            <button onclick="switchTab('mobile')" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-sm bg-[#FF5722] hover:bg-[#EE4D2D] text-white shadow transition">
+              <span>Test quét ngay →</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Printable QR Poster Card -->
+        <div class="lg:col-span-7 flex justify-center items-start">
+          <div class="print-only-card w-full max-w-md bg-white rounded-3xl border-2 border-[#D73211] shadow-lg overflow-hidden">
+            <!-- Poster Header -->
+            <div class="bg-[#EE4D2D] text-white px-6 py-4 text-center border-b-4 border-[#D73211]">
+              <div class="text-xs font-bold uppercase tracking-widest text-[#FFF3F0]">CHECK-IN INBOUND / OUTBOUND</div>
+              <h3 class="text-xl sm:text-2xl font-extrabold mt-1">QUÉT MÃ QR LẤY SỐ THỨ TỰ</h3>
+              <p id="posterWarehouseLabel" class="font-mono text-xs text-[#FFF3F0] mt-1">KHO-01-CUA-01</p>
+            </div>
+
+            <!-- QR Box -->
+            <div class="p-6 sm:p-8 flex flex-col items-center justify-center bg-white">
+              <div class="p-4 rounded-2xl border-2 border-[#FFD6CC] bg-white shadow-inner flex items-center justify-center">
+                <div id="qrcodeContainer" class="flex items-center justify-center"></div>
+              </div>
+
+              <div class="mt-5 text-center space-y-1.5 max-w-xs">
+                <p class="text-sm font-bold text-[#1E1410]">Bước 1: Mở Camera / Zalo quét mã QR</p>
+                <p class="text-sm font-bold text-[#1E1410]">Bước 2: Nhận Số Thứ Tự &amp; Timestamp</p>
+                <p class="text-xs text-[#6E1605] pt-1">
+                  Nhân viên kho sẽ gọi số theo đúng <strong>thứ tự thời gian quét (Timestamp)</strong>.
+                </p>
+              </div>
+            </div>
+
+            <!-- Setback / Safety Footer -->
+            <div class="bg-[#FFF3F0] border-t border-[#FF7337]/40 px-5 py-3 text-center">
+              <p id="posterNoteLabel" class="text-xs font-semibold text-[#A82006]">
+                Vị trí dán lùi 1.5m tính từ mép cửa (không mái che)
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 3: MOBILE CHECK-IN PAGE (DRIVER / STAFF SCAN EXPERIENCE)        -->
+    <!-- ===================================================================== -->
+    <section id="viewMobile" class="hidden">
+      <div class="max-w-md mx-auto">
+        <div class="bg-white rounded-3xl border border-[#FF7337]/50 shadow-lg overflow-hidden">
+          <div class="bg-gradient-to-r from-[#D73211] via-[#EE4D2D] to-[#FF5722] text-white p-5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white text-[#D73211] border border-[#FF7337]">
+                CHECK-IN ĐIỆN THOẠI
+              </span>
+              <span id="mobileWarehouseTag" class="text-xs font-mono text-[#FFF3F0]">KHO-01-CUA-01</span>
+            </div>
+            <h2 class="text-xl font-extrabold mt-3">Lấy số thứ tự vào kho</h2>
+            <p class="text-xs text-[#FFF3F0] mt-1">
+              Hệ thống ghi nhận chính xác thời điểm (Timestamp) và cấp số tự động.
+            </p>
+          </div>
+
+          <!-- Form State -->
+          <div id="mobileCheckinFormBox" class="p-5 sm:p-6 space-y-4">
+            <div>
+              <label for="inputDriverName" class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">
+                Tên tài xế <span class="text-[#EE4D2D]">*</span>
+              </label>
+              <input id="inputDriverName" type="text" required placeholder="VD: Nguyễn Văn A" class="w-full px-3.5 py-3 rounded-xl border border-[#FF7337]/60 text-sm font-medium text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]" />
+            </div>
+
+            <div>
+              <label for="inputDriverPhone" class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">
+                Số điện thoại <span class="text-[#EE4D2D]">*</span>
+              </label>
+              <input id="inputDriverPhone" type="tel" inputmode="tel" required placeholder="VD: 0912345678" class="w-full px-3.5 py-3 rounded-xl border border-[#FF7337]/60 text-sm font-mono font-semibold text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]" />
+            </div>
+
+            <p id="mobileFormError" class="hidden text-xs font-semibold text-[#D73211] bg-[#FFF3F0] border border-[#FF7337]/60 rounded-xl px-3 py-2">
+              Vui lòng nhập đầy đủ Tên tài xế và Số điện thoại hợp lệ.
+            </p>
+
+            <button type="button" onclick="handleMobileCheckinSubmit(event)" class="w-full py-3.5 px-5 rounded-2xl bg-[#EE4D2D] hover:bg-[#D73211] text-white font-extrabold text-base shadow-md transition active:scale-[0.99]">
+              LẤY SỐ THỨ TỰ NGAY
+            </button>
+          </div>
+
+          <!-- Ticket Confirmation State -->
+          <div id="mobileTicketResultBox" class="hidden p-5 sm:p-6 text-center space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF3F0] text-[#D73211] border border-[#FF7337]/50 text-xs font-bold">
+                <span>✓ KẾT QUẢ STT CỦA TÀI XẾ</span>
+              </span>
+              <span id="ticketLiveStatusBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#EE4D2D] text-white">
+                Đang chờ
+              </span>
+            </div>
+
+            <div class="p-5 rounded-2xl bg-[#D73211] text-white border border-[#FF7337]">
+              <div class="text-xs uppercase tracking-widest text-[#FFF3F0]">Số thứ tự (STT)</div>
+              <div id="ticketQueueNumber" class="font-mono text-5xl font-extrabold text-white tabular-nums my-2">#001</div>
+              <div class="text-xs text-[#FFF3F0]">
+                Số người đang xếp trước: <strong id="ticketAheadCount" class="text-white font-mono">0</strong>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-[#FFF3F0] border border-[#FF7337]/40 text-left space-y-2 text-xs">
+              <div class="flex justify-between gap-2">
+                <span class="text-[#6E1605]">Tên tài xế:</span>
+                <span id="ticketName" class="font-bold text-[#1E1410] text-right">-</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-[#6E1605]">Số điện thoại:</span>
+                <span id="ticketPhone" class="font-mono font-bold text-[#1E1410] text-right">-</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-[#6E1605]">Thời gian submit:</span>
+                <span id="ticketTimestamp" class="font-mono font-bold text-[#D73211] tabular-nums text-right">--:--:--.---</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <button onclick="resetMobileCheckinForm()" class="flex-1 py-2.5 px-4 rounded-xl bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#D73211] border border-[#FF7337]/50 font-bold text-sm transition">
+                Tài xế tiếp theo
+              </button>
+              <button onclick="switchTab('board')" class="flex-1 py-2.5 px-4 rounded-xl bg-[#EE4D2D] hover:bg-[#D73211] text-white font-bold text-sm transition">
+                Xem màn hình kho
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Reset Confirmation Modal (No browser alert/confirm) -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#6E1605]/70 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 border border-[#FF7337]/60 shadow-2xl space-y-4">
+      <h3 class="text-lg font-bold text-[#1E1410]">Reset số thứ tự ca mới?</h3>
+      <p class="text-sm text-[#6E1605]">
+        Thao tác này sẽ xóa toàn bộ danh sách số thứ tự hiện tại và bắt đầu lại từ <strong class="font-mono text-[#D73211]">#001</strong> theo thời gian submit sớm nhất.
+      </p>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] transition">
+          Hủy
+        </button>
+        <button onclick="confirmResetQueue()" class="px-4 py-2 rounded-xl text-sm font-bold bg-[#EE4D2D] hover:bg-[#D73211] text-white transition">
+          Xác nhận Reset
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Cloud Sync Configuration Modal -->
+  <div id="cloudConfigModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#6E1605]/70 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 border border-[#FF7337]/60 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#FFF3F0] text-[#D73211] border border-[#FF7337]/40">
+            CẤU HÌNH FIREBASE • ĐỒNG BỘ TRỰC TIẾP
+          </span>
+          <h3 class="text-lg font-bold text-[#1E1410] mt-1.5">Cấu hình Firebase cho nhiều thiết bị</h3>
+          <p class="text-xs text-[#6E1605] mt-0.5">
+            Dán JSON cấu hình Firebase để khi tài xế quét QR và submit trên điện thoại, STT lập tức đẩy sang màn hình kho.
+          </p>
+        </div>
+        <button onclick="closeCloudConfigModal()" class="text-[#A82006] hover:text-[#1E1410] font-bold text-lg leading-none px-1">
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="cloudProjectIdInput" class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">
+            Mã App ID / Khu vực kho (appId)
+          </label>
+          <input id="cloudProjectIdInput" type="text" value="warehouse-queue-qr-v1" class="w-full px-3 py-2 rounded-xl border border-[#FF7337]/60 text-xs font-mono text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]" />
+        </div>
+
+        <div>
+          <label for="cloudConfigJsonInput" class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">
+            Cấu hình Firebase JSON (apiKey, authDomain, projectId, appId...)
+          </label>
+          <textarea id="cloudConfigJsonInput" rows="6" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full px-3 py-2 rounded-xl border border-[#FF7337]/60 text-xs font-mono text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]"></textarea>
+        </div>
+
+        <div id="cloudModalError" class="hidden text-xs font-semibold text-[#D73211] bg-[#FFF3F0] border border-[#FF7337]/60 rounded-xl px-3 py-2"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#FFD6CC]">
+        <button onclick="clearCustomCloudConfig()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] transition">
+          Dùng chế độ cục bộ
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="closeCloudConfigModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] transition">
+            Đóng
+          </button>
+          <button onclick="saveAndConnectCloud()" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#EE4D2D] hover:bg-[#D73211] text-white shadow transition">
+            Lưu &amp; Kết nối Firebase
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase + Application Logic -->
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, getDocs, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. STATE & STORAGE CONFIGURATION (Firestore warehouse_queue + Fallback)
+    // =========================================================================
+    const envAppId = typeof __app_id !== 'undefined' ? __app_id : 'warehouse-queue-qr-v1';
+    const rawFirebaseConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+    const LOCAL_FALLBACK_KEY = 'warehouse_queue_qr_fallback_v2';
+    const CUSTOM_CLOUD_CONFIG_KEY = 'warehouse_queue_qr_cloud_cfg_v1';
+    const CUSTOM_WORKSPACE_KEY = 'warehouse_queue_qr_workspace_v1';
+    const BROADCAST_CHANNEL_NAME = 'warehouse_queue_qr_sync_channel';
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let cloudEnabled = false;
+    let unsubscribeSnapshot = null;
+    let activeWorkspaceId = envAppId;
+    let activeDriverTicketId = null;
+
+    let broadcastChannel = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        broadcastChannel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
+        broadcastChannel.onmessage = (event) => {
+          if (!cloudEnabled && event.data && event.data.type === 'QUEUE_UPDATED') {
+            const stored = readFallbackTickets();
+            if (stored) {
+              state.tickets = stored;
+              renderAll();
+            }
+          }
+        };
+      } catch (e) {
+        broadcastChannel = null;
+      }
+    }
+
+    // In-memory state (synced with Firestore when configured, or local fallback)
+    let state = {
+      tickets: [],          // { id, queueNumber, timestampMs, timestampIso, timestampDisplay, dateDisplay, name, phone, status }
+      filter: 'all',        // 'all' | 'waiting' | 'done'
+      soundEnabled: true,
+      warehouseCode: 'KHO-01-CUA-01',
+      setbackNote: 'Vị trí dán lùi 1.5m tính từ mép cửa (không mái che)'
+    };
+
+    const SAMPLE_DRIVERS = [
+      { name: 'Nguyễn Văn Hùng', phone: '0912345671' },
+      { name: 'Trần Minh Đức', phone: '0987654322' },
+      { name: 'Lê Hoàng Nam', phone: '0903456783' },
+      { name: 'Phạm Quốc Bảo', phone: '0934567894' },
+      { name: 'Đỗ Văn Tuấn', phone: '0978123455' }
+    ];
+
+    function readFallbackTickets() {
+      try {
+        const raw = localStorage.getItem(LOCAL_FALLBACK_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function writeFallbackTickets(tickets) {
+      try {
+        localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(tickets));
+      } catch (e) {
+        // Ignore storage quota errors
+      }
+      if (broadcastChannel) {
+        try {
+          broadcastChannel.postMessage({ type: 'QUEUE_UPDATED', at: Date.now() });
+        } catch (e) {
+          // Ignore broadcast errors
+        }
+      }
+    }
+
+    window.addEventListener('storage', (event) => {
+      if (!cloudEnabled && event.key === LOCAL_FALLBACK_KEY && event.newValue) {
+        try {
+          const parsed = JSON.parse(event.newValue);
+          if (Array.isArray(parsed)) {
+            state.tickets = parsed;
+            renderAll();
+          }
+        } catch (e) {
+          // Ignore malformed event payload
+        }
+      }
+    });
+
+    function updateCloudBannerUI(isConnected, detailMessage = '') {
+      const banner = document.getElementById('cloudSetupBanner');
+      const icon = document.getElementById('cloudBannerIcon');
+      const text = document.getElementById('cloudBannerText');
+      const statusPill = document.getElementById('syncStatusPill');
+      const statusText = document.getElementById('syncStatusText');
+
+      if (!banner || !icon || !text) return;
+
+      if (isConnected) {
+        banner.className = 'bg-[#FFF3F0] border-b border-[#FF7337] text-[#6E1605] no-print';
+        icon.textContent = '✅';
+        text.innerHTML = detailMessage || `Đã kết nối Firebase trực tiếp (<strong class="font-mono text-[#D73211]">${activeWorkspaceId}</strong>). Tài xế quét QR và submit Tên + SĐT sẽ tự đẩy STT lên màn hình kho.`;
+        if (statusPill) statusPill.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#D73211] text-white border border-[#FF7337]';
+        if (statusText) statusText.textContent = 'Firebase trực tiếp';
+      } else {
+        banner.className = 'bg-[#FFF3F0] border-b border-[#FF7337]/60 text-[#6E1605] no-print';
+        icon.textContent = '⚠️';
+        text.innerHTML = detailMessage || 'Đang chạy <strong>chế độ dự phòng cục bộ (localStorage + đồng bộ tab)</strong>. Để đồng bộ xuyên suốt giữa điện thoại tài xế và màn hình kho trên các mạng khác nhau, hãy bấm <strong>Cấu hình Firebase</strong>.';
+        if (statusPill) statusPill.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#D73211] text-white border border-[#FF7337]';
+        if (statusText) statusText.textContent = 'Chế độ cục bộ (Fallback)';
+      }
+    }
+
+    window.dismissCloudBanner = function () {
+      const banner = document.getElementById('cloudSetupBanner');
+      if (banner) banner.classList.add('hidden');
+    };
+
+    window.openCloudConfigModal = function () {
+      const modal = document.getElementById('cloudConfigModal');
+      const wsInput = document.getElementById('cloudProjectIdInput');
+      const jsonInput = document.getElementById('cloudConfigJsonInput');
+      const errBox = document.getElementById('cloudModalError');
+
+      if (errBox) errBox.classList.add('hidden');
+      if (wsInput) wsInput.value = activeWorkspaceId || envAppId;
+
+      try {
+        const savedJson = localStorage.getItem(CUSTOM_CLOUD_CONFIG_KEY);
+        if (jsonInput && savedJson) {
+          jsonInput.value = savedJson;
+        }
+      } catch (e) {
+        // Ignore storage read error
+      }
+
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    };
+
+    window.closeCloudConfigModal = function () {
+      const modal = document.getElementById('cloudConfigModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    };
+
+    window.saveAndConnectCloud = async function () {
+      const wsInput = document.getElementById('cloudProjectIdInput');
+      const jsonInput = document.getElementById('cloudConfigJsonInput');
+      const errBox = document.getElementById('cloudModalError');
+      const rawJson = (jsonInput?.value || '').trim();
+      const wsVal = (wsInput?.value || '').trim() || envAppId;
+
+      if (!rawJson) {
+        if (errBox) {
+          errBox.textContent = 'Vui lòng dán nội dung JSON cấu hình Firebase trước khi kết nối.';
+          errBox.classList.remove('hidden');
+        }
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(rawJson);
+        if (!parsed || typeof parsed !== 'object' || !parsed.projectId) {
+          throw new Error('JSON thiếu trường projectId hợp lệ.');
+        }
+        localStorage.setItem(CUSTOM_CLOUD_CONFIG_KEY, JSON.stringify(parsed, null, 2));
+        localStorage.setItem(CUSTOM_WORKSPACE_KEY, wsVal);
+        if (errBox) errBox.classList.add('hidden');
+        closeCloudConfigModal();
+        showToast('Đang kết nối Firebase...', 'info');
+        await initStorage(parsed, wsVal);
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = `Cấu hình JSON chưa hợp lệ: ${err.message}`;
+          errBox.classList.remove('hidden');
+        }
+      }
+    };
+
+    window.clearCustomCloudConfig = async function () {
+      try {
+        localStorage.removeItem(CUSTOM_CLOUD_CONFIG_KEY);
+        localStorage.removeItem(CUSTOM_WORKSPACE_KEY);
+      } catch (e) {
+        // Ignore
+      }
+      closeCloudConfigModal();
+      await initStorage(null, envAppId);
+      showToast('Đã chuyển về chế độ dự phòng cục bộ', 'warn');
+    };
+
+    // =========================================================================
+    // 2. CLOCK, TIMESTAMP & EARLIEST-SUBMISSION SORTING HELPERS
+    // =========================================================================
+    function formatTimestampDetails(ms) {
+      const d = new Date(ms);
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const pad3 = (n) => String(n).padStart(3, '0');
+
+      const hh = pad2(d.getHours());
+      const mm = pad2(d.getMinutes());
+      const ss = pad2(d.getSeconds());
+      const mmm = pad3(d.getMilliseconds());
+      const dd = pad2(d.getDate());
+      const mo = pad2(d.getMonth() + 1);
+      const yyyy = d.getFullYear();
+
+      return {
+        timeShort: `${hh}:${mm}:${ss}`,
+        timeExact: `${hh}:${mm}:${ss}.${mmm}`,
+        dateStr: `${dd}/${mo}/${yyyy}`,
+        isoStr: d.toISOString()
+      };
+    }
+
+    function formatQueueCode(num) {
+      return `#${String(num).padStart(3, '0')}`;
+    }
+
+    // Sorts strictly by earliest submission timestamp ascending, tie-broken by queueNumber ascending
+    function getSortedTickets() {
+      return [...state.tickets].sort((a, b) => {
+        const tsA = typeof a.timestampMs === 'number' ? a.timestampMs : Date.parse(a.timestampIso || 0) || 0;
+        const tsB = typeof b.timestampMs === 'number' ? b.timestampMs : Date.parse(b.timestampIso || 0) || 0;
+        if (tsA !== tsB) return tsA - tsB;
+        return (a.queueNumber || 0) - (b.queueNumber || 0);
+      });
+    }
+
+    function getNextQueueNumber() {
+      if (state.tickets.length === 0) return 1;
+      const maxNum = state.tickets.reduce((max, t) => Math.max(max, Number(t.queueNumber) || 0), 0);
+      return maxNum + 1;
+    }
+
+    function getStatusLabel(status) {
+      if (status === 'serving') return 'Đang gọi';
+      if (status === 'done') return 'Hoàn tất';
+      if (status === 'skipped') return 'Bỏ qua';
+      return 'Đang chờ';
+    }
+
+    function updateLiveClock() {
+      const now = Date.now();
+      const info = formatTimestampDetails(now);
+      const timeEl = document.getElementById('liveClockTime');
+      const dateEl = document.getElementById('liveClockDate');
+      if (timeEl) timeEl.textContent = info.timeShort;
+      if (dateEl) dateEl.textContent = info.dateStr;
+    }
+
+    // =========================================================================
+    // 3. TOAST & CHIME SOUND FEEDBACK
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(message, type = 'info') {
+      const banner = document.getElementById('toastBanner');
+      const dot = document.getElementById('toastDot');
+      const msgEl = document.getElementById('toastMessage');
+      if (!banner || !msgEl) return;
+
+      msgEl.textContent = message;
+      if (dot) {
+        dot.className = 'w-2.5 h-2.5 rounded-full shrink-0 ' + (
+          type === 'success' ? 'bg-emerald-400' :
+          type === 'warn' ? 'bg-rose-400' : 'bg-amber-400'
+        );
+      }
+
+      banner.classList.remove('opacity-0', 'translate-y-2');
+      banner.classList.add('opacity-100', 'translate-y-0');
+
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.remove('opacity-100', 'translate-y-0');
+        banner.classList.add('opacity-0', 'translate-y-2');
+      }, 3000);
+    }
+
+    async function playChime() {
+      if (!state.soundEnabled || typeof Tone === 'undefined') return;
+      try {
+        await Tone.start();
+        const synth = new Tone.Synth().toDestination();
+        synth.triggerAttackRelease('A5', '0.14s');
+        setTimeout(() => {
+          try {
+            synth.triggerAttackRelease('E6', '0.18s');
+          } catch (e) {
+            // Ignore synth timing errors
+          }
+        }, 160);
+      } catch (e) {
+        // Ignore audio context autoplay restrictions
+      }
+    }
+
+    // =========================================================================
+    // 4. FIRESTORE REAL-TIME SYNC (artifacts/{appId}/public/data/warehouse_queue)
+    // =========================================================================
+    function getQueueCollectionRef() {
+      if (!db || !currentUser) return null;
+      return collection(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'warehouse_queue');
+    }
+
+    function resolveInitialConfig() {
+      let customCfg = null;
+      let customWs = null;
+      try {
+        const savedCfg = localStorage.getItem(CUSTOM_CLOUD_CONFIG_KEY);
+        const savedWs = localStorage.getItem(CUSTOM_WORKSPACE_KEY);
+        if (savedCfg) customCfg = JSON.parse(savedCfg);
+        if (savedWs) customWs = savedWs;
+      } catch (e) {
+        // Ignore storage read error
+      }
+
+      if (customCfg && typeof customCfg === 'object') {
+        return { config: customCfg, workspaceId: customWs || envAppId, fromCustom: true };
+      }
+
+      if (rawFirebaseConfig) {
+        const parsedEnv = typeof rawFirebaseConfig === 'string'
+          ? JSON.parse(rawFirebaseConfig)
+          : rawFirebaseConfig;
+        return { config: parsedEnv, workspaceId: customWs || envAppId, fromCustom: false };
+      }
+
+      return { config: null, workspaceId: customWs || envAppId, fromCustom: false };
+    }
+
+    async function initStorage(overrideConfig = undefined, overrideWorkspaceId = undefined) {
+      if (typeof unsubscribeSnapshot === 'function') {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+
+      const resolved = overrideConfig !== undefined
+        ? { config: overrideConfig, workspaceId: overrideWorkspaceId || envAppId, fromCustom: Boolean(overrideConfig) }
+        : resolveInitialConfig();
+
+      activeWorkspaceId = resolved.workspaceId;
+
+      if (!resolved.config) {
+        cloudEnabled = false;
+        const storedTickets = readFallbackTickets();
+        if (storedTickets && storedTickets.length > 0) {
+          state.tickets = storedTickets;
+        } else {
+          seedInitialDemoTickets();
+        }
+        updateCloudBannerUI(false);
+        renderAll();
+        return;
+      }
+
+      try {
+        const existingApps = getApps();
+        for (const existingApp of existingApps) {
+          if (existingApp.name === '[DEFAULT]') {
+            await deleteApp(existingApp);
+          }
+        }
+
+        const app = initializeApp(resolved.config);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (initialAuthToken && !resolved.fromCustom) {
+          await signInWithCustomToken(auth, initialAuthToken);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) {
+          throw new Error('Không thể xác thực người dùng ẩn danh.');
+        }
+
+        cloudEnabled = true;
+        updateCloudBannerUI(true);
+
+        const colRef = getQueueCollectionRef();
+        unsubscribeSnapshot = onSnapshot(
+          colRef,
+          (snapshot) => {
+            const loaded = [];
+            snapshot.forEach((docSnap) => {
+              const data = docSnap.data();
+              let tsMs = typeof data.timestampMs === 'number' ? data.timestampMs : null;
+              if (!tsMs && data.submittedAt && typeof data.submittedAt.toMillis === 'function') {
+                tsMs = data.submittedAt.toMillis();
+              }
+              if (!tsMs) {
+                tsMs = Date.parse(data.timestampIso || '') || Date.now();
+              }
+              const info = formatTimestampDetails(tsMs);
+              loaded.push({
+                id: docSnap.id,
+                queueNumber: Number(data.queueNumber) || 1,
+                timestampMs: tsMs,
+                timestampIso: data.timestampIso || info.isoStr,
+                timestampDisplay: data.timestampDisplay || info.timeExact,
+                dateDisplay: data.dateDisplay || info.dateStr,
+                name: data.name || 'Tài xế',
+                phone: data.phone || '-',
+                status: data.status || 'waiting'
+              });
+            });
+            state.tickets = loaded;
+            writeFallbackTickets(state.tickets);
+            renderAll();
+          },
+          (error) => {
+            console.error('Firestore onSnapshot error:', error);
+            cloudEnabled = false;
+            updateCloudBannerUI(false, `Lỗi đồng bộ Firebase (${error.message}). Đang dùng bộ nhớ cục bộ.`);
+            renderAll();
+          }
+        );
+      } catch (err) {
+        console.warn('Firebase init fallback:', err.message);
+        cloudEnabled = false;
+        const storedTickets = readFallbackTickets();
+        if (storedTickets && storedTickets.length > 0) {
+          state.tickets = storedTickets;
+        } else {
+          seedInitialDemoTickets();
+        }
+        updateCloudBannerUI(false, `Chưa kết nối được Firebase (${err.message}). Đang dùng bộ nhớ cục bộ.`);
+        renderAll();
+      }
+    }
+
+    function seedInitialDemoTickets() {
+      if (state.tickets.length > 0) return;
+      const base = Date.now() - 240000;
+      const sampleData = [
+        { offset: 0, name: 'Nguyễn Văn Hùng', phone: '0912345671', status: 'waiting' },
+        { offset: 55000, name: 'Trần Minh Đức', phone: '0987654322', status: 'waiting' },
+        { offset: 110000, name: 'Lê Hoàng Nam', phone: '0903456783', status: 'waiting' }
+      ];
+
+      sampleData.forEach((item, idx) => {
+        const ms = base + item.offset;
+        const info = formatTimestampDetails(ms);
+        state.tickets.push({
+          id: `drv-${ms}-${idx + 1}`,
+          queueNumber: idx + 1,
+          timestampMs: ms,
+          timestampIso: info.isoStr,
+          timestampDisplay: info.timeExact,
+          dateDisplay: info.dateStr,
+          name: item.name,
+          phone: item.phone,
+          status: item.status
+        });
+      });
+      writeFallbackTickets(state.tickets);
+    }
+
+    async function persistNewTicket(ticket) {
+      if (cloudEnabled && currentUser) {
+        try {
+          const docRef = doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'warehouse_queue', ticket.id);
+          await setDoc(docRef, {
+            queueNumber: ticket.queueNumber,
+            timestampMs: ticket.timestampMs,
+            timestampIso: ticket.timestampIso,
+            timestampDisplay: ticket.timestampDisplay,
+            dateDisplay: ticket.dateDisplay,
+            name: ticket.name,
+            phone: ticket.phone,
+            status: ticket.status,
+            submittedAt: serverTimestamp()
+          });
+          return;
+        } catch (e) {
+          console.error('Error writing ticket to Firestore, saving locally:', e);
+        }
+      }
+      state.tickets.push(ticket);
+      writeFallbackTickets(state.tickets);
+      renderAll();
+    }
+
+    async function persistTicketUpdate(ticketId, updates) {
+      if (cloudEnabled && currentUser) {
+        try {
+          const docRef = doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'warehouse_queue', ticketId);
+          await updateDoc(docRef, updates);
+          return;
+        } catch (e) {
+          console.error('Error updating ticket in Firestore, updating locally:', e);
+        }
+      }
+      state.tickets = state.tickets.map((t) => (t.id === ticketId ? { ...t, ...updates } : t));
+      writeFallbackTickets(state.tickets);
+      renderAll();
+    }
+
+    async function persistClearAllTickets() {
+      if (cloudEnabled && currentUser) {
+        try {
+          const colRef = getQueueCollectionRef();
+          const snap = await getDocs(colRef);
+          const promises = [];
+          snap.forEach((d) => promises.push(deleteDoc(d.ref)));
+          await Promise.all(promises);
+          return;
+        } catch (e) {
+          console.error('Error clearing Firestore queue, clearing locally:', e);
+        }
+      }
+      state.tickets = [];
+      writeFallbackTickets(state.tickets);
+      renderAll();
+    }
+
+    // =========================================================================
+    // 5. DRIVER CHECK-IN & QUEUE OPERATIONS
+    // =========================================================================
+    async function createDriverTicket({ name, phone }) {
+      const nowMs = Date.now();
+      const info = formatTimestampDetails(nowMs);
+      const nextNum = getNextQueueNumber();
+
+      const ticket = {
+        id: `drv-${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
+        queueNumber: nextNum,
+        timestampMs: nowMs,
+        timestampIso: info.isoStr,
+        timestampDisplay: info.timeExact,
+        dateDisplay: info.dateStr,
+        name: name.trim(),
+        phone: phone.trim(),
+        status: 'waiting' // 'waiting' | 'serving' | 'done' | 'skipped'
+      };
+
+      await persistNewTicket(ticket);
+      showToast(`Cấp STT ${formatQueueCode(ticket.queueNumber)} cho ${ticket.name}`, 'success');
+      return ticket;
+    }
+
+    window.simulateQrScan = async function () {
+      const sample = SAMPLE_DRIVERS[state.tickets.length % SAMPLE_DRIVERS.length];
+      return await createDriverTicket({
+        name: sample.name,
+        phone: sample.phone
+      });
+    };
+
+    function updateDriverResultCard(ticket) {
+      if (!ticket) return;
+      const current = state.tickets.find((t) => t.id === ticket.id) || ticket;
+      const sorted = getSortedTickets();
+      const myIndex = sorted.findIndex((t) => t.id === current.id);
+      const aheadWaiting = myIndex > 0
+        ? sorted.slice(0, myIndex).filter((t) => t.status === 'waiting' || t.status === 'serving').length
+        : 0;
+
+      document.getElementById('ticketQueueNumber').textContent = formatQueueCode(current.queueNumber);
+      document.getElementById('ticketAheadCount').textContent = String(aheadWaiting);
+      document.getElementById('ticketTimestamp').textContent = current.timestampDisplay;
+      document.getElementById('ticketName').textContent = current.name;
+      document.getElementById('ticketPhone').textContent = current.phone;
+
+      const statusBadge = document.getElementById('ticketLiveStatusBadge');
+      if (statusBadge) {
+        const label = getStatusLabel(current.status);
+        statusBadge.textContent = label;
+        statusBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ' + (
+          current.status === 'serving' ? 'bg-[#D73211] text-white ring-2 ring-[#FF7337]' :
+          current.status === 'done' ? 'bg-[#FFF3F0] text-[#6E1605] border border-[#FF7337]' :
+          current.status === 'skipped' ? 'bg-[#A82006] text-white' :
+          'bg-[#EE4D2D] text-white'
+        );
+      }
+    }
+
+    window.handleMobileCheckinSubmit = async function (event) {
+      if (event) event.preventDefault();
+      const nameInput = document.getElementById('inputDriverName');
+      const phoneInput = document.getElementById('inputDriverPhone');
+      const errEl = document.getElementById('mobileFormError');
+
+      const nameVal = (nameInput?.value || '').trim();
+      const phoneVal = (phoneInput?.value || '').trim();
+      const phoneDigits = phoneVal.replace(/[^0-9+]/g, '');
+
+      if (!nameVal || phoneDigits.length < 7) {
+        if (errEl) {
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (errEl) {
+        errEl.classList.add('hidden');
+      }
+
+      const ticket = await createDriverTicket({
+        name: nameVal,
+        phone: phoneVal
+      });
+
+      activeDriverTicketId = ticket.id;
+      updateDriverResultCard(ticket);
+
+      document.getElementById('mobileCheckinFormBox').classList.add('hidden');
+      document.getElementById('mobileTicketResultBox').classList.remove('hidden');
+    };
+
+    window.resetMobileCheckinForm = function () {
+      activeDriverTicketId = null;
+      const nameInput = document.getElementById('inputDriverName');
+      const phoneInput = document.getElementById('inputDriverPhone');
+      const errEl = document.getElementById('mobileFormError');
+      if (nameInput) nameInput.value = '';
+      if (phoneInput) phoneInput.value = '';
+      if (errEl) errEl.classList.add('hidden');
+
+      document.getElementById('mobileTicketResultBox').classList.add('hidden');
+      document.getElementById('mobileCheckinFormBox').classList.remove('hidden');
+      if (nameInput) nameInput.focus();
+    };
+
+    window.callNextInQueue = async function () {
+      const sorted = getSortedTickets();
+      const currentServing = sorted.find((t) => t.status === 'serving');
+      if (currentServing) {
+        await persistTicketUpdate(currentServing.id, { status: 'done' });
+      }
+
+      const nextWaiting = sorted.find((t) => t.status === 'waiting');
+      if (!nextWaiting) {
+        showToast('Không còn tài xế nào đang chờ!', 'warn');
+        renderAll();
+        return;
+      }
+
+      await persistTicketUpdate(nextWaiting.id, {
+        status: 'serving',
+        calledAtMs: Date.now()
+      });
+
+      await playChime();
+      showToast(`Đang gọi ${formatQueueCode(nextWaiting.queueNumber)} - ${nextWaiting.name}`, 'info');
+    };
+
+    window.callSpecificTicket = async function (ticketId) {
+      const sorted = getSortedTickets();
+      const currentServing = sorted.find((t) => t.status === 'serving' && t.id !== ticketId);
+      if (currentServing) {
+        await persistTicketUpdate(currentServing.id, { status: 'done' });
+      }
+      const target = state.tickets.find((t) => t.id === ticketId);
+      if (!target) return;
+
+      await persistTicketUpdate(ticketId, { status: 'serving', calledAtMs: Date.now() });
+      await playChime();
+      showToast(`Gọi ${formatQueueCode(target.queueNumber)} - ${target.name}`, 'info');
+    };
+
+    window.completeActiveTicket = async function () {
+      const serving = state.tickets.find((t) => t.status === 'serving');
+      if (!serving) return;
+      await persistTicketUpdate(serving.id, { status: 'done' });
+      showToast(`Hoàn tất ${formatQueueCode(serving.queueNumber)}`, 'success');
+    };
+
+    window.skipActiveTicket = async function () {
+      const serving = state.tickets.find((t) => t.status === 'serving');
+      if (!serving) return;
+      await persistTicketUpdate(serving.id, { status: 'skipped' });
+      showToast(`Bỏ qua ${formatQueueCode(serving.queueNumber)}`, 'warn');
+    };
+
+    window.markTicketDone = async function (ticketId) {
+      await persistTicketUpdate(ticketId, { status: 'done' });
+    };
+
+    window.skipTicketById = async function (ticketId) {
+      await persistTicketUpdate(ticketId, { status: 'skipped' });
+    };
+
+    window.requeueTicket = async function (ticketId) {
+      await persistTicketUpdate(ticketId, { status: 'waiting' });
+    };
+
+    window.toggleSound = function () {
+      state.soundEnabled = !state.soundEnabled;
+      const icon = document.getElementById('soundIcon');
+      const label = document.getElementById('soundLabel');
+      if (icon) icon.textContent = state.soundEnabled ? '🔔' : '🔕';
+      if (label) label.textContent = state.soundEnabled ? 'Âm thanh: BẬT' : 'Âm thanh: TẮT';
+    };
+
+    window.setFilter = function (filterName) {
+      state.filter = filterName;
+      ['all', 'waiting', 'done'].forEach((f) => {
+        const btn = document.getElementById(`filter${f.charAt(0).toUpperCase() + f.slice(1)}`);
+        if (!btn) return;
+        if (f === filterName) {
+          btn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#EE4D2D] text-white shadow-sm';
+        } else {
+          btn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-[#6E1605] hover:text-[#D73211]';
+        }
+      });
+      renderTable();
+    };
+
+    // Reset Modal Controls
+    window.openResetModal = function () {
+      const modal = document.getElementById('resetModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    };
+
+    window.closeResetModal = function () {
+      const modal = document.getElementById('resetModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    };
+
+    window.confirmResetQueue = async function () {
+      await persistClearAllTickets();
+      activeDriverTicketId = null;
+      resetMobileCheckinForm();
+      closeResetModal();
+      showToast('Đã reset số thứ tự ca mới về #001', 'warn');
+    };
+
+    // Export CSV
+    window.exportQueueCsv = function () {
+      const sorted = getSortedTickets();
+      const headers = ['STT', 'Thời gian submit', 'ISO Timestamp', 'Tên tài xế', 'Số điện thoại', 'Trạng thái'];
+      const rows = sorted.map((t) => [
+        formatQueueCode(t.queueNumber),
+        t.timestampDisplay,
+        t.timestampIso,
+        `"${(t.name || '').replace(/"/g, '""')}"`,
+        `"${(t.phone || '').replace(/"/g, '""')}"`,
+        getStatusLabel(t.status)
+      ]);
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `stt-tai-xe-kho-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã xuất file CSV theo thời gian submit sớm nhất', 'success');
+    };
+
+    // =========================================================================
+    // 6. QR CODE GENERATOR (?mode=driver&wh=...) & TAB SWITCHING
+    // =========================================================================
+    function buildCheckinUrl(warehouseCode) {
+      const baseUrl = `${window.location.origin}${window.location.pathname}`;
+      const params = new URLSearchParams({
+        mode: 'driver',
+        wh: warehouseCode || 'KHO-01-CUA-01'
+      });
+      return `${baseUrl}?${params.toString()}`;
+    }
+
+    window.updateQrCode = function () {
+      const whInput = document.getElementById('qrWarehouseInput');
+      const noteInput = document.getElementById('qrNoteInput');
+      const targetUrlInput = document.getElementById('qrTargetUrl');
+      const posterWh = document.getElementById('posterWarehouseLabel');
+      const posterNote = document.getElementById('posterNoteLabel');
+      const mobileWh = document.getElementById('mobileWarehouseTag');
+      const container = document.getElementById('qrcodeContainer');
+
+      const whCode = (whInput?.value || 'KHO-01-CUA-01').trim();
+      const noteText = (noteInput?.value || 'Vị trí dán lùi 1.5m tính từ mép cửa (không mái che)').trim();
+      const url = buildCheckinUrl(whCode);
+
+      if (targetUrlInput) targetUrlInput.value = url;
+      if (posterWh) posterWh.textContent = whCode;
+      if (posterNote) posterNote.textContent = noteText;
+      if (mobileWh) mobileWh.textContent = whCode;
+
+      if (container && typeof QRCode !== 'undefined') {
+        container.innerHTML = '';
+        new QRCode(container, {
+          text: url,
+          width: 210,
+          height: 210,
+          colorDark: '#1E1410',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.H
+        });
+      }
+    };
+
+    window.copyQrUrl = function () {
+      const input = document.getElementById('qrTargetUrl');
+      if (!input) return;
+      input.select();
+      input.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('Đã sao chép đường dẫn QR tài xế (?mode=driver)', 'success');
+      } catch (e) {
+        showToast('Không thể tự động sao chép', 'warn');
+      }
+    };
+
+    window.switchTab = function (tabName) {
+      const views = {
+        board: document.getElementById('viewBoard'),
+        qr: document.getElementById('viewQr'),
+        mobile: document.getElementById('viewMobile')
+      };
+      const tabs = {
+        board: document.getElementById('tabBoard'),
+        qr: document.getElementById('tabQr'),
+        mobile: document.getElementById('tabMobile')
+      };
+
+      Object.keys(views).forEach((key) => {
+        if (views[key]) {
+          views[key].classList.toggle('hidden', key !== tabName);
+        }
+        if (tabs[key]) {
+          if (key === tabName) {
+            tabs[key].className = 'tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap bg-white text-[#D73211] shadow';
+          } else {
+            tabs[key].className = 'tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap bg-[#D73211] text-white hover:bg-[#FF5722] border border-[#FF7337]/60';
+          }
+        }
+      });
+
+      if (tabName === 'qr') {
+        updateQrCode();
+      }
+    };
+
+    // =========================================================================
+    // 7. RENDERING FUNCTIONS
+    // =========================================================================
+    function renderStatsAndSpotlight() {
+      const sorted = getSortedTickets();
+      const waiting = sorted.filter((t) => t.status === 'waiting');
+      const serving = sorted.find((t) => t.status === 'serving');
+      const done = sorted.filter((t) => t.status === 'done' || t.status === 'skipped');
+
+      document.getElementById('statWaiting').textContent = String(waiting.length);
+      document.getElementById('statServing').textContent = String(serving ? 1 : 0);
+      document.getElementById('statDone').textContent = String(done.length);
+
+      document.getElementById('countAll').textContent = String(sorted.length);
+      document.getElementById('countWaiting').textContent = String(waiting.length);
+      document.getElementById('countDone').textContent = String(done.length);
+
+      const numEl = document.getElementById('activeQueueNumber');
+      const nameEl = document.getElementById('activeParticipantName');
+      const metaEl = document.getElementById('activeParticipantMeta');
+      const tsBadge = document.getElementById('activeTimestampBadge');
+      const tsVal = document.getElementById('activeTimestampValue');
+      const btnComplete = document.getElementById('btnCompleteCurrent');
+      const btnSkip = document.getElementById('btnSkipCurrent');
+
+      if (serving) {
+        numEl.textContent = formatQueueCode(serving.queueNumber);
+        nameEl.textContent = serving.name;
+        metaEl.textContent = `SĐT: ${serving.phone}`;
+        tsBadge.classList.remove('hidden');
+        tsVal.textContent = serving.timestampDisplay;
+        btnComplete.disabled = false;
+        btnSkip.disabled = false;
+      } else {
+        numEl.textContent = '---';
+        nameEl.textContent = waiting.length > 0
+          ? `Chờ gọi tiếp: ${formatQueueCode(waiting[0].queueNumber)} • ${waiting[0].name}`
+          : 'Chưa có tài xế nào đang chờ';
+        metaEl.textContent = waiting.length > 0
+          ? `SĐT: ${waiting[0].phone} • Submit sớm nhất: ${waiting[0].timestampDisplay}`
+          : 'Tài xế quét QR điền Tên + SĐT để tự sinh STT';
+        tsBadge.classList.add('hidden');
+        btnComplete.disabled = true;
+        btnSkip.disabled = true;
+      }
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('queueTableBody');
+      const emptyState = document.getElementById('emptyQueueState');
+      if (!tbody || !emptyState) return;
+
+      const sorted = getSortedTickets();
+      const filtered = sorted.filter((t) => {
+        if (state.filter === 'waiting') return t.status === 'waiting' || t.status === 'serving';
+        if (state.filter === 'done') return t.status === 'done' || t.status === 'skipped';
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map((ticket) => {
+        const isServing = ticket.status === 'serving';
+        const isWaiting = ticket.status === 'waiting';
+        const isDone = ticket.status === 'done';
+        const isSkipped = ticket.status === 'skipped';
+
+        const rowBg = isServing
+          ? 'bg-[#FFF3F0]'
+          : isDone || isSkipped
+          ? 'bg-[#FFF3F0]/45 text-[#A82006]'
+          : 'hover:bg-[#FFF3F0]/60';
+
+        let statusBadge = '';
+        if (isServing) {
+          statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#EE4D2D] text-white">● Đang gọi</span>`;
+        } else if (isWaiting) {
+          statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FFF3F0] text-[#D73211] border border-[#FF7337]/60">Đang chờ</span>`;
+        } else if (isDone) {
+          statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FFD6CC] text-[#6E1605]">✓ Hoàn tất</span>`;
+        } else {
+          statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[#A82006] text-white">Bỏ qua</span>`;
+        }
+
+        let actionButtons = '';
+        if (isWaiting) {
+          actionButtons = `
+            <div class="inline-flex items-center gap-1.5">
+              <button onclick="callSpecificTicket('${ticket.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#EE4D2D] hover:bg-[#D73211] text-white transition">
+                Gọi số
+              </button>
+              <button onclick="skipTicketById('${ticket.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] border border-[#FF7337]/50 transition">
+                Bỏ qua
+              </button>
+            </div>
+          `;
+        } else if (isServing) {
+          actionButtons = `
+            <div class="inline-flex items-center gap-1.5">
+              <button onclick="markTicketDone('${ticket.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#D73211] hover:bg-[#A82006] text-white transition">
+                Hoàn tất
+              </button>
+              <button onclick="skipTicketById('${ticket.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] border border-[#FF7337]/50 transition">
+                Bỏ qua
+              </button>
+            </div>
+          `;
+        } else {
+          actionButtons = `
+            <button onclick="requeueTicket('${ticket.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#D73211] border border-[#FF7337]/50 transition">
+              Xếp lại
+            </button>
+          `;
+        }
+
+        return `
+          <tr class="${rowBg} transition-colors">
+            <td class="py-3 px-4 font-mono text-base font-extrabold text-[#1E1410] tabular-nums">
+              ${formatQueueCode(ticket.queueNumber)}
+            </td>
+            <td class="py-3 px-4 font-mono text-xs sm:text-sm font-bold text-[#D73211] tabular-nums">
+              <div>${ticket.timestampDisplay}</div>
+              <div class="text-[11px] font-normal text-[#A82006]">${ticket.dateDisplay || ''}</div>
+            </td>
+            <td class="py-3 px-4 font-bold text-[#1E1410]">
+              ${ticket.name}
+            </td>
+            <td class="py-3 px-4 font-mono text-xs sm:text-sm font-semibold text-[#6E1605] tabular-nums">
+              ${ticket.phone}
+            </td>
+            <td class="py-3 px-4">
+              ${statusBadge}
+            </td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+              ${actionButtons}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderDriverResultIfActive() {
+      if (!activeDriverTicketId) return;
+      const found = state.tickets.find((t) => t.id === activeDriverTicketId);
+      if (found) {
+        updateDriverResultCard(found);
+      }
+    }
+
+    function renderAll() {
+      renderStatsAndSpotlight();
+      renderTable();
+      renderDriverResultIfActive();
+    }
+
+    // =========================================================================
+    // 8. INITIALIZATION & DRIVER QR URL (?mode=driver&wh=...)
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      updateLiveClock();
+      setInterval(updateLiveClock, 1000);
+
+      const params = new URLSearchParams(window.location.search);
+      const modeParam = params.get('mode');
+      const whParam = params.get('wh') || params.get('warehouse');
+
+      if (whParam) {
+        const whInput = document.getElementById('qrWarehouseInput');
+        if (whInput) whInput.value = whParam;
+      }
+
+      updateQrCode();
+      await initStorage();
+
+      if (modeParam === 'driver' || params.get('checkin') === '1') {
+        switchTab('mobile');
+      }
+    });
+  </script>
+</body>
+</html>
