@@ -217,6 +217,7 @@
                 <div id="activeParticipantMeta" class="text-xs sm:text-sm text-[#6E1605] font-mono tabular-nums mt-0.5">
                   Nhấn "Gọi số tiếp theo" để bắt đầu đọc theo timestamp
                 </div>
+                <div id="activeParticipantOrders" class="text-xs text-[#A82006] font-mono mt-1"></div>
               </div>
             </div>
             <div id="activeTimestampBadge" class="hidden px-3 py-2 rounded-xl bg-white border border-[#EE4D2D]/40 text-right">
@@ -247,8 +248,8 @@
         <!-- KPI Summary & Fast Test / Simulation Controls -->
         <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-[#FF7337]/50 shadow-md flex flex-col justify-between">
           <div>
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-bold uppercase tracking-wider text-[#D73211]">Tổng quan hàng chờ hôm nay</h3>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h3 id="summaryHeading" class="text-sm font-bold uppercase tracking-wider text-[#D73211]">Tổng quan hàng chờ hôm nay</h3>
               <span class="text-xs font-mono text-[#A82006]">Auto-Sort: Timestamp ↑ &amp; STT ↑</span>
             </div>
 
@@ -293,27 +294,52 @@
         </div>
       </div>
 
-      <!-- Queue List Table (Sorted Strictly by Timestamp & Queue Number) -->
+      <!-- Queue List Table (Filtered by Selected Date, Sorted Strictly by Timestamp & Queue Number) -->
       <div class="bg-white rounded-2xl border border-[#FF7337]/50 shadow-md overflow-hidden">
-        <div class="p-4 sm:p-5 border-b border-[#FFD6CC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="p-4 sm:p-5 border-b border-[#FFD6CC] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <h3 class="text-base sm:text-lg font-bold text-[#1E1410]">Danh sách chờ theo Timestamp &amp; Số thứ tự</h3>
-            <p class="text-xs text-[#6E1605]">
-              Hệ thống tự động sắp xếp tăng dần theo <strong class="text-[#D73211]">Timestamp (Giờ:Phút:Giây.ms quét)</strong> và <strong class="text-[#D73211]">Số thứ tự (#)</strong>.
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-base sm:text-lg font-bold text-[#1E1410]">Danh sách chờ theo Timestamp &amp; Số thứ tự</h3>
+              <span id="viewingDateBadge" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#FFF3F0] text-[#D73211] border border-[#FF7337]/50">
+                Hôm nay
+              </span>
+            </div>
+            <p class="text-xs text-[#6E1605] mt-0.5">
+              Qua 24h hệ thống tự động về <strong class="text-[#D73211]">0</strong> cho ngày mới. Chọn ngày bên cạnh để xem lại lịch sử các ngày đã qua.
             </p>
           </div>
 
-          <!-- Filter Pills -->
-          <div class="flex items-center gap-1.5 bg-[#FFF3F0] p-1 rounded-xl border border-[#FF7337]/40 self-start sm:self-auto">
-            <button id="filterAll" onclick="setFilter('all')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#EE4D2D] text-white shadow-sm">
-              Tất cả (<span id="countAll">0</span>)
-            </button>
-            <button id="filterWaiting" onclick="setFilter('waiting')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-[#6E1605] hover:text-[#D73211]">
-              Chờ gọi (<span id="countWaiting">0</span>)
-            </button>
-            <button id="filterDone" onclick="setFilter('done')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-[#6E1605] hover:text-[#D73211]">
-              Đã xong (<span id="countDone">0</span>)
-            </button>
+          <!-- Date Selector + Filter Pills -->
+          <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+            <div class="flex items-center gap-1.5 bg-[#FFF3F0] px-2.5 py-1 rounded-xl border border-[#FF7337]/50">
+              <label for="boardDatePicker" class="text-xs font-bold text-[#A82006] whitespace-nowrap">Ngày:</label>
+              <input
+                id="boardDatePicker"
+                type="date"
+                onchange="handleBoardDateChange(this.value)"
+                class="bg-transparent text-xs font-mono font-bold text-[#1E1410] focus:outline-none cursor-pointer"
+              />
+              <button
+                id="btnTodayDate"
+                type="button"
+                onclick="jumpToTodayDate()"
+                class="px-2 py-1 rounded-lg text-[11px] font-bold bg-[#EE4D2D] hover:bg-[#D73211] text-white transition whitespace-nowrap"
+              >
+                Hôm nay
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-[#FFF3F0] p-1 rounded-xl border border-[#FF7337]/40">
+              <button id="filterAll" onclick="setFilter('all')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-[#EE4D2D] text-white shadow-sm">
+                Tất cả (<span id="countAll">0</span>)
+              </button>
+              <button id="filterWaiting" onclick="setFilter('waiting')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-[#6E1605] hover:text-[#D73211]">
+                Chờ gọi (<span id="countWaiting">0</span>)
+              </button>
+              <button id="filterDone" onclick="setFilter('done')" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-[#6E1605] hover:text-[#D73211]">
+                Đã xong (<span id="countDone">0</span>)
+              </button>
+            </div>
           </div>
         </div>
 
@@ -325,6 +351,7 @@
                 <th class="py-3 px-4">Thời gian submit</th>
                 <th class="py-3 px-4">Tên tài xế</th>
                 <th class="py-3 px-4">Số điện thoại</th>
+                <th class="py-3 px-4">Mã đơn hàng</th>
                 <th class="py-3 px-4">Trạng thái</th>
                 <th class="py-3 px-4 text-right">Thao tác</th>
               </tr>
@@ -337,8 +364,8 @@
           <div class="w-12 h-12 rounded-2xl bg-[#FFF3F0] text-[#EE4D2D] border border-[#FF7337]/40 flex items-center justify-center mx-auto mb-3 font-mono font-bold text-lg">
             QR
           </div>
-          <p class="text-sm font-semibold text-[#1E1410]">Chưa có lượt quét nào trong danh sách</p>
-          <p class="text-xs text-[#6E1605] mt-1">Nhấn "Giả lập quét QR" hoặc chuyển sang tab "Giao diện quét điện thoại" để tạo số thứ tự mới.</p>
+          <p id="emptyQueueTitle" class="text-sm font-semibold text-[#1E1410]">Chưa có lượt quét nào trong ngày này</p>
+          <p id="emptyQueueSubtitle" class="text-xs text-[#6E1605] mt-1">Danh sách sẽ tự động bắt đầu lại từ #001 khi có tài xế quét QR, hoặc bạn có thể chọn ngày khác ở ô Ngày phía trên để xem lại.</p>
         </div>
       </div>
     </section>
@@ -468,9 +495,21 @@
               </button>
             </div>
 
-            <p id="mobileFormError" class="hidden text-xs font-semibold text-[#D73211] bg-[#FFF3F0] border border-[#FF7337]/60 rounded-xl px-3 py-2">
-              Vui lòng nhập đầy đủ Tên tài xế và Số điện thoại hợp lệ.
-            </p>
+            <!-- Order / Parcel Codes List -->
+            <div class="pt-1">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <label class="block text-sm font-bold text-[#1E1410]">
+                  Mã đơn hàng <span class="text-xs font-mono font-semibold text-[#A82006]">(VD: 1N, 1B → 9999-N, 9999-B)</span>
+                </label>
+                <button type="button" onclick="addOrderCodeRow()" class="text-xs font-bold text-[#D73211] hover:text-[#A82006] px-2.5 py-1 rounded-lg bg-[#FFF3F0] hover:bg-[#FFD6CC] border border-[#FF7337]/40 transition">
+                  + Thêm mã
+                </button>
+              </div>
+
+              <div id="orderCodesList" class="space-y-2.5"></div>
+            </div>
+
+            <p id="mobileFormError" class="hidden text-xs font-semibold text-[#D73211] bg-[#FFF3F0] border border-[#FF7337]/60 rounded-xl px-3 py-2"></p>
 
             <button type="button" onclick="handleMobileCheckinSubmit(event)" class="w-full py-3.5 px-5 rounded-2xl bg-[#EE4D2D] hover:bg-[#D73211] text-white font-extrabold text-base shadow-md transition active:scale-[0.99]">
               LẤY SỐ THỨ TỰ NGAY
@@ -506,6 +545,10 @@
                 <span id="ticketPhone" class="font-mono font-bold text-[#1E1410] text-right">-</span>
               </div>
               <div class="flex justify-between gap-2">
+                <span class="text-[#6E1605]">Mã đơn hàng:</span>
+                <span id="ticketOrders" class="font-mono font-bold text-[#1E1410] text-right max-w-[65%] break-words">-</span>
+              </div>
+              <div class="flex justify-between gap-2">
                 <span class="text-[#6E1605]">Thời gian submit:</span>
                 <span id="ticketTimestamp" class="font-mono font-bold text-[#D73211] tabular-nums text-right">--:--:--.---</span>
               </div>
@@ -531,7 +574,7 @@
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 border border-[#FF7337]/60 shadow-2xl space-y-4">
       <h3 class="text-lg font-bold text-[#1E1410]">Reset số thứ tự ca mới?</h3>
       <p class="text-sm text-[#6E1605]">
-        Thao tác này sẽ xóa toàn bộ danh sách số thứ tự hiện tại và bắt đầu lại từ <strong class="font-mono text-[#D73211]">#001</strong> theo thời gian submit sớm nhất.
+        Thao tác này sẽ xóa danh sách số thứ tự của ngày <strong id="resetModalDateLabel" class="font-mono text-[#D73211]">--/--/----</strong> và bắt đầu lại từ <strong class="font-mono text-[#D73211]">#001</strong>. Dữ liệu các ngày khác vẫn được giữ nguyên.
       </p>
       <div class="flex justify-end gap-2.5 pt-2">
         <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] transition">
@@ -605,6 +648,7 @@
     const STORAGE_KEY_DRIVER_PROFILE = "warehouse_qr_driver_profile_v1";
     const STORAGE_KEY_FIREBASE_CONFIG = "warehouse_qr_firebase_config_v1";
     const STORAGE_KEY_BANNER_DISMISSED = "warehouse_qr_banner_dismissed_v1";
+    const DEFAULT_ORDER_ROW_COUNT = 5;
 
     const DEFAULT_FIREBASE_CONFIG = {
       apiKey: "AIzaSyBBTkP-XTIuUe_IiWZwszse4tGmyS3mAaY",
@@ -634,7 +678,44 @@
       "0944221100"
     ];
 
-    let tickets = [];
+    const SAMPLE_ORDER_SETS = [
+      ["1-B", "2-N", "3-B"],
+      ["12-N", "15-B"],
+      ["104-B", "105-B", "106-N", "107-B"],
+      ["88-N"],
+      ["250-B", "251-N", "252-B"],
+      ["999-N", "1000-B"]
+    ];
+
+    function getLocalDateKey(ms = Date.now()) {
+      const d = new Date(ms);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function dateKeyToDisplayVN(dateKey) {
+      const parts = String(dateKey || "").split("-");
+      if (parts.length !== 3) return dateKey;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function getTicketDateKey(ticket) {
+      if (ticket && typeof ticket.dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(ticket.dateKey)) {
+        return ticket.dateKey;
+      }
+      if (ticket && typeof ticket.dateDisplay === "string") {
+        const m = ticket.dateDisplay.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+      }
+      const ts = Number(ticket?.timestampMs) || Date.now();
+      return getLocalDateKey(ts);
+    }
+
+    let allTickets = [];
+    let currentTodayKey = getLocalDateKey(Date.now());
+    let selectedDateKey = currentTodayKey;
     let activeFilter = "all";
     let soundEnabled = true;
     let lastSubmittedTicketId = null;
@@ -642,6 +723,173 @@
     let currentUser = null;
     let db = null;
     let unsubscribeTickets = null;
+
+    function normalizeOrderCode(rawValue) {
+      const cleaned = String(rawValue || "").trim().toUpperCase();
+      if (!cleaned) return { ok: true, empty: true, value: "" };
+
+      const match = cleaned.match(/^(\d{1,4})\s*-?\s*([BN])$/);
+      if (!match) {
+        return {
+          ok: false,
+          empty: false,
+          value: cleaned,
+          error: `Mã "${cleaned}" không hợp lệ (nhập 1N, 1B hoặc 1-N, 1-B tới 9999-N, 9999-B).`
+        };
+      }
+
+      const num = Number(match[1]);
+      if (num < 1 || num > 9999) {
+        return {
+          ok: false,
+          empty: false,
+          value: cleaned,
+          error: `Số đơn "${num}" phải nằm trong khoảng 1 đến 9999.`
+        };
+      }
+
+      return {
+        ok: true,
+        empty: false,
+        value: `${num}-${match[2]}`
+      };
+    }
+
+    function renderOrderCodeRows(values = []) {
+      const container = document.getElementById("orderCodesList");
+      if (!container) return;
+
+      const count = Math.max(DEFAULT_ORDER_ROW_COUNT, values.length);
+      const rowsHtml = [];
+
+      for (let i = 0; i < count; i++) {
+        const idx = i + 1;
+        const val = escapeHtml(values[i] || "");
+        rowsHtml.push(`
+          <div class="order-row flex items-center gap-3">
+            <span class="order-index w-7 h-7 rounded-full bg-[#FFF3F0] border border-[#FF7337]/40 text-[#EE4D2D] font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
+              ${idx}
+            </span>
+            <input
+              type="text"
+              value="${val}"
+              placeholder="Mã đơn hàng ${idx} (VD: 1N, 1B)"
+              onblur="formatOrderInputOnBlur(this)"
+              class="order-code-input flex-1 px-3.5 py-2.5 rounded-xl border border-[#FF7337]/50 text-sm font-mono text-[#1E1410] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]"
+            />
+            <button
+              type="button"
+              onclick="clearOrRemoveOrderRow(this)"
+              title="Xóa mã đơn hàng ${idx}"
+              class="w-7 h-7 rounded-lg text-[#6E1605] hover:text-[#D73211] hover:bg-[#FFF3F0] font-bold text-sm flex items-center justify-center shrink-0 transition"
+            >
+              ×
+            </button>
+          </div>
+        `);
+      }
+
+      container.innerHTML = rowsHtml.join("");
+      refreshOrderRowIndices();
+    }
+
+    function refreshOrderRowIndices() {
+      const container = document.getElementById("orderCodesList");
+      if (!container) return;
+      const rows = container.querySelectorAll(".order-row");
+      rows.forEach((row, i) => {
+        const idx = i + 1;
+        const badge = row.querySelector(".order-index");
+        const input = row.querySelector(".order-code-input");
+        const btn = row.querySelector("button");
+        if (badge) badge.textContent = String(idx);
+        if (input) input.placeholder = `Mã đơn hàng ${idx} (VD: 1N, 1B)`;
+        if (btn) btn.title = `Xóa mã đơn hàng ${idx}`;
+      });
+    }
+
+    window.formatOrderInputOnBlur = function (inputEl) {
+      if (!inputEl) return;
+      const res = normalizeOrderCode(inputEl.value);
+      if (res.ok && !res.empty) {
+        inputEl.value = res.value;
+      }
+    };
+
+    window.addOrderCodeRow = function () {
+      const container = document.getElementById("orderCodesList");
+      if (!container) return;
+      const currentRows = container.querySelectorAll(".order-row").length;
+      if (currentRows >= 30) {
+        showToast("Tối đa 30 dòng mã đơn hàng mỗi lượt.", "warn");
+        return;
+      }
+      const idx = currentRows + 1;
+      const div = document.createElement("div");
+      div.className = "order-row flex items-center gap-3";
+      div.innerHTML = `
+        <span class="order-index w-7 h-7 rounded-full bg-[#FFF3F0] border border-[#FF7337]/40 text-[#EE4D2D] font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
+          ${idx}
+        </span>
+        <input
+          type="text"
+          value=""
+          placeholder="Mã đơn hàng ${idx} (VD: 1N, 1B)"
+          onblur="formatOrderInputOnBlur(this)"
+          class="order-code-input flex-1 px-3.5 py-2.5 rounded-xl border border-[#FF7337]/50 text-sm font-mono text-[#1E1410] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]"
+        />
+        <button
+          type="button"
+          onclick="clearOrRemoveOrderRow(this)"
+          title="Xóa mã đơn hàng ${idx}"
+          class="w-7 h-7 rounded-lg text-[#6E1605] hover:text-[#D73211] hover:bg-[#FFF3F0] font-bold text-sm flex items-center justify-center shrink-0 transition"
+        >
+          ×
+        </button>
+      `;
+      container.appendChild(div);
+      refreshOrderRowIndices();
+      const input = div.querySelector("input");
+      if (input) input.focus();
+    };
+
+    window.clearOrRemoveOrderRow = function (btnEl) {
+      const container = document.getElementById("orderCodesList");
+      if (!container || !btnEl) return;
+      const row = btnEl.closest(".order-row");
+      if (!row) return;
+
+      const rows = container.querySelectorAll(".order-row");
+      if (rows.length > DEFAULT_ORDER_ROW_COUNT) {
+        row.remove();
+        refreshOrderRowIndices();
+      } else {
+        const input = row.querySelector(".order-code-input");
+        if (input) input.value = "";
+      }
+    };
+
+    function collectOrderCodesFromForm() {
+      const container = document.getElementById("orderCodesList");
+      if (!container) return { ok: true, codes: [] };
+
+      const inputs = [...container.querySelectorAll(".order-code-input")];
+      const normalizedCodes = [];
+
+      for (const inp of inputs) {
+        const res = normalizeOrderCode(inp.value);
+        if (!res.ok) {
+          inp.focus();
+          return { ok: false, error: res.error, codes: [] };
+        }
+        if (!res.empty) {
+          inp.value = res.value;
+          normalizedCodes.push(res.value);
+        }
+      }
+
+      return { ok: true, codes: normalizedCodes };
+    }
 
     function getActiveFirebaseConfig() {
       try {
@@ -736,8 +984,23 @@
 
     function updateClock() {
       const now = Date.now();
+      const latestTodayKey = getLocalDateKey(now);
       document.getElementById("liveClockTime").textContent = formatTimeWithMs(now).slice(0, 8);
       document.getElementById("liveClockDate").textContent = formatDateVN(now);
+
+      if (latestTodayKey !== currentTodayKey) {
+        const wasViewingPreviousToday = selectedDateKey === currentTodayKey;
+        currentTodayKey = latestTodayKey;
+        if (wasViewingPreviousToday) {
+          selectedDateKey = currentTodayKey;
+          syncDatePickerUI();
+          renderAll();
+          showToast(`Đã sang ngày mới (${dateKeyToDisplayVN(currentTodayKey)}), danh sách hôm nay bắt đầu lại từ 0.`);
+        } else {
+          syncDatePickerUI();
+          renderAll();
+        }
+      }
     }
 
     function sortTicketsFIFO(list) {
@@ -749,20 +1012,70 @@
       });
     }
 
-    function recalculateQueueNumbers(list) {
-      const sorted = sortTicketsFIFO(list);
+    function getTicketsForDate(dateKey) {
+      const dayList = allTickets.filter((t) => getTicketDateKey(t) === dateKey);
+      const sorted = sortTicketsFIFO(dayList);
       return sorted.map((item, idx) => ({
         ...item,
+        dateKey,
         queueNumber: idx + 1
       }));
     }
+
+    function syncDatePickerUI() {
+      const picker = document.getElementById("boardDatePicker");
+      const badge = document.getElementById("viewingDateBadge");
+      const btnToday = document.getElementById("btnTodayDate");
+      const summaryHeading = document.getElementById("summaryHeading");
+
+      if (picker && picker.value !== selectedDateKey) {
+        picker.value = selectedDateKey;
+      }
+
+      const isToday = selectedDateKey === currentTodayKey;
+      const displayVN = dateKeyToDisplayVN(selectedDateKey);
+
+      if (badge) {
+        badge.textContent = isToday ? `Hôm nay (${displayVN})` : `Lịch sử: ${displayVN}`;
+        badge.className = isToday
+          ? "text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#FFF3F0] text-[#D73211] border border-[#FF7337]/50"
+          : "text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#D73211] text-white border border-[#FF7337]";
+      }
+
+      if (btnToday) {
+        btnToday.classList.toggle("opacity-50", isToday);
+      }
+
+      if (summaryHeading) {
+        summaryHeading.textContent = isToday
+          ? "Tổng quan hàng chờ hôm nay"
+          : `Tổng quan ngày ${displayVN}`;
+      }
+    }
+
+    window.handleBoardDateChange = function (newDateKey) {
+      if (!newDateKey) {
+        selectedDateKey = currentTodayKey;
+      } else {
+        selectedDateKey = newDateKey;
+      }
+      syncDatePickerUI();
+      renderAll();
+    };
+
+    window.jumpToTodayDate = function () {
+      selectedDateKey = currentTodayKey;
+      syncDatePickerUI();
+      renderAll();
+      showToast(`Đang xem danh sách hôm nay (${dateKeyToDisplayVN(currentTodayKey)}).`);
+    };
 
     function loadLocalTickets() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_LOCAL_TICKETS);
         if (!raw) return [];
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? recalculateQueueNumbers(parsed) : [];
+        return Array.isArray(parsed) ? parsed : [];
       } catch (e) {
         return [];
       }
@@ -866,31 +1179,37 @@
     }
 
     function renderAll() {
-      const sortedAll = sortTicketsFIFO(tickets);
-      const waitingTickets = sortedAll.filter((t) => t.status === "waiting");
-      const servingTicket = sortedAll.find((t) => t.status === "serving") || null;
-      const doneTickets = sortedAll.filter((t) => t.status === "done");
+      syncDatePickerUI();
+      const dayTickets = getTicketsForDate(selectedDateKey);
+      const waitingTickets = dayTickets.filter((t) => t.status === "waiting");
+      const servingTicket = dayTickets.find((t) => t.status === "serving") || null;
+      const doneTickets = dayTickets.filter((t) => t.status === "done");
 
       document.getElementById("statWaiting").textContent = String(waitingTickets.length);
       document.getElementById("statServing").textContent = String(servingTicket ? 1 : 0);
       document.getElementById("statDone").textContent = String(doneTickets.length);
 
-      document.getElementById("countAll").textContent = String(sortedAll.length);
+      document.getElementById("countAll").textContent = String(dayTickets.length);
       document.getElementById("countWaiting").textContent = String(waitingTickets.length);
       document.getElementById("countDone").textContent = String(doneTickets.length);
 
       const numEl = document.getElementById("activeQueueNumber");
       const nameEl = document.getElementById("activeParticipantName");
       const metaEl = document.getElementById("activeParticipantMeta");
+      const ordersEl = document.getElementById("activeParticipantOrders");
       const tsBadge = document.getElementById("activeTimestampBadge");
       const tsVal = document.getElementById("activeTimestampValue");
       const btnComplete = document.getElementById("btnCompleteCurrent");
       const btnSkip = document.getElementById("btnSkipCurrent");
 
       if (servingTicket) {
+        const codes = Array.isArray(servingTicket.parcelCodes) ? servingTicket.parcelCodes : [];
         numEl.textContent = formatQueueNumber(servingTicket.queueNumber);
         nameEl.textContent = servingTicket.name || "Tài xế";
         metaEl.textContent = `SĐT: ${servingTicket.phone || "-"} • Gửi lúc ${servingTicket.timestampDisplay || formatTimeWithMs(servingTicket.timestampMs)}`;
+        ordersEl.textContent = codes.length > 0
+          ? `Đơn hàng (${codes.length}): ${codes.join(", ")}`
+          : "Chưa nhập mã đơn hàng";
         tsBadge.classList.remove("hidden");
         tsVal.textContent = servingTicket.timestampDisplay || formatTimeWithMs(servingTicket.timestampMs);
         btnComplete.disabled = false;
@@ -901,30 +1220,45 @@
         metaEl.textContent = waitingTickets.length > 0
           ? `Còn ${waitingTickets.length} lượt đang chờ theo Timestamp`
           : "Nhấn 'Gọi số tiếp theo' hoặc tạo lượt check-in mới";
+        ordersEl.textContent = "";
         tsBadge.classList.add("hidden");
         tsVal.textContent = "--:--:--";
         btnComplete.disabled = true;
         btnSkip.disabled = true;
       }
 
-      let filteredList = sortedAll;
+      let filteredList = dayTickets;
       if (activeFilter === "waiting") {
-        filteredList = sortedAll.filter((t) => t.status === "waiting" || t.status === "serving");
+        filteredList = dayTickets.filter((t) => t.status === "waiting" || t.status === "serving");
       } else if (activeFilter === "done") {
-        filteredList = sortedAll.filter((t) => t.status === "done");
+        filteredList = dayTickets.filter((t) => t.status === "done");
       }
 
       const tbody = document.getElementById("queueTableBody");
       const emptyState = document.getElementById("emptyQueueState");
+      const emptyTitle = document.getElementById("emptyQueueTitle");
+      const emptySubtitle = document.getElementById("emptyQueueSubtitle");
 
       if (filteredList.length === 0) {
         tbody.innerHTML = "";
         emptyState.classList.remove("hidden");
+        const isToday = selectedDateKey === currentTodayKey;
+        if (emptyTitle) {
+          emptyTitle.textContent = isToday
+            ? "Chưa có lượt quét nào hôm nay"
+            : `Không có dữ liệu check-in ngày ${dateKeyToDisplayVN(selectedDateKey)}`;
+        }
+        if (emptySubtitle) {
+          emptySubtitle.textContent = isToday
+            ? "Danh sách đã làm mới theo ngày hôm nay. Khi tài xế quét QR sẽ tự cấp từ #001, hoặc chọn ngày khác ở ô Ngày phía trên để xem lịch sử."
+            : "Bạn có thể chọn ngày khác ở ô Ngày phía trên hoặc bấm nút Hôm nay để quay lại danh sách hiện tại.";
+        }
       } else {
         emptyState.classList.add("hidden");
         tbody.innerHTML = filteredList.map((t) => {
           const isServing = t.status === "serving";
           const isDone = t.status === "done";
+          const codes = Array.isArray(t.parcelCodes) ? t.parcelCodes : [];
 
           let statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#FFF3F0] text-[#EE4D2D] border border-[#FF7337]/50">Đang chờ</span>`;
           if (isServing) {
@@ -932,6 +1266,11 @@
           } else if (isDone) {
             statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-[#F3E8E5] text-[#6E1605]">Đã xong</span>`;
           }
+
+          const ordersCell = codes.length > 0
+            ? `<div class="font-mono text-xs font-semibold text-[#1E1410]">${escapeHtml(codes.join(", "))}</div>
+               <div class="text-[11px] text-[#6E1605]">${codes.length} mã đơn</div>`
+            : `<span class="text-xs text-[#6E1605]">—</span>`;
 
           const actionButtons = isDone
             ? `<button onclick="requeueTicket('${escapeHtml(t.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#D73211] transition">Đưa lại hàng chờ</button>`
@@ -949,6 +1288,7 @@
               </td>
               <td class="py-3 px-4 font-semibold text-[#1E1410]">${escapeHtml(t.name || "-")}</td>
               <td class="py-3 px-4 font-mono text-xs text-[#6E1605] tabular-nums">${escapeHtml(t.phone || "-")}</td>
+              <td class="py-3 px-4">${ordersCell}</td>
               <td class="py-3 px-4">${statusBadge}</td>
               <td class="py-3 px-4 text-right">${actionButtons}</td>
             </tr>
@@ -957,15 +1297,20 @@
       }
 
       if (lastSubmittedTicketId) {
-        const ticket = sortedAll.find((t) => t.id === lastSubmittedTicketId);
-        if (ticket) {
-          const aheadCount = sortedAll.filter(
+        const rawTicket = allTickets.find((t) => t.id === lastSubmittedTicketId);
+        if (rawTicket) {
+          const ticketDayKey = getTicketDateKey(rawTicket);
+          const sameDayTickets = getTicketsForDate(ticketDayKey);
+          const ticket = sameDayTickets.find((t) => t.id === lastSubmittedTicketId) || rawTicket;
+          const aheadCount = sameDayTickets.filter(
             (item) => (item.status === "waiting" || item.status === "serving") && (Number(item.timestampMs) || 0) < (Number(ticket.timestampMs) || 0)
           ).length;
+          const codes = Array.isArray(ticket.parcelCodes) ? ticket.parcelCodes : [];
           document.getElementById("ticketQueueNumber").textContent = formatQueueNumber(ticket.queueNumber);
           document.getElementById("ticketAheadCount").textContent = String(aheadCount);
           document.getElementById("ticketName").textContent = ticket.name || "-";
           document.getElementById("ticketPhone").textContent = ticket.phone || "-";
+          document.getElementById("ticketOrders").textContent = codes.length > 0 ? codes.join(", ") : "-";
           document.getElementById("ticketTimestamp").textContent = ticket.timestampDisplay || formatTimeWithMs(ticket.timestampMs);
 
           const badge = document.getElementById("ticketLiveStatusBadge");
@@ -984,14 +1329,13 @@
     }
 
     async function persistTicket(ticketObj) {
-      const idx = tickets.findIndex((t) => t.id === ticketObj.id);
+      const idx = allTickets.findIndex((t) => t.id === ticketObj.id);
       if (idx >= 0) {
-        tickets[idx] = ticketObj;
+        allTickets[idx] = ticketObj;
       } else {
-        tickets.push(ticketObj);
+        allTickets.push(ticketObj);
       }
-      tickets = recalculateQueueNumbers(tickets);
-      saveLocalTickets(tickets);
+      saveLocalTickets(allTickets);
       renderAll();
 
       if (isCloudMode && db && currentUser) {
@@ -1009,7 +1353,7 @@
     }
 
     async function updateTicketStatus(ticketId, newStatus, extraFields = {}) {
-      const target = tickets.find((t) => t.id === ticketId);
+      const target = allTickets.find((t) => t.id === ticketId);
       if (!target) return;
 
       const updated = {
@@ -1018,10 +1362,8 @@
         ...extraFields
       };
 
-      tickets = recalculateQueueNumbers(
-        tickets.map((t) => (t.id === ticketId ? updated : t))
-      );
-      saveLocalTickets(tickets);
+      allTickets = allTickets.map((t) => (t.id === ticketId ? updated : t));
+      saveLocalTickets(allTickets);
       renderAll();
 
       if (isCloudMode && db && currentUser) {
@@ -1038,18 +1380,23 @@
       }
     }
 
-    async function createTicket({ name, phone, submittedAtMs = Date.now() }) {
+    async function createTicket({ name, phone, parcelCodes = [], submittedAtMs = Date.now() }) {
       const cleanName = String(name || "").trim();
       const cleanPhone = String(phone || "").trim();
+      const cleanCodes = Array.isArray(parcelCodes) ? parcelCodes : [];
+      const ticketDateKey = getLocalDateKey(submittedAtMs);
+      const existingSameDay = getTicketsForDate(ticketDateKey);
       const id = `drv-${submittedAtMs}-${Math.random().toString(36).slice(2, 7)}`;
-      const nextQueueNum = tickets.length + 1;
+      const nextQueueNum = existingSameDay.length + 1;
 
       const newTicket = {
         id,
         name: cleanName,
         phone: cleanPhone,
+        parcelCodes: cleanCodes,
         queueNumber: nextQueueNum,
         status: "waiting",
+        dateKey: ticketDateKey,
         timestampMs: submittedAtMs,
         timestampDisplay: formatTimeWithMs(submittedAtMs),
         dateDisplay: formatDateVN(submittedAtMs),
@@ -1058,7 +1405,8 @@
       };
 
       await persistTicket(newTicket);
-      return tickets.find((t) => t.id === id) || newTicket;
+      const sameDayAfter = getTicketsForDate(ticketDateKey);
+      return sameDayAfter.find((t) => t.id === id) || newTicket;
     }
 
     window.switchTab = function (tabName) {
@@ -1113,12 +1461,12 @@
     };
 
     window.callNextInQueue = async function () {
-      const sorted = sortTicketsFIFO(tickets);
-      const currentServing = sorted.find((t) => t.status === "serving");
+      const dayTickets = getTicketsForDate(selectedDateKey);
+      const currentServing = dayTickets.find((t) => t.status === "serving");
       if (currentServing) {
         await updateTicketStatus(currentServing.id, "done", { completedAtMs: Date.now() });
       }
-      const nextWaiting = sortTicketsFIFO(tickets).find((t) => t.status === "waiting");
+      const nextWaiting = getTicketsForDate(selectedDateKey).find((t) => t.status === "waiting");
       if (!nextWaiting) {
         showToast("Không còn lượt đang chờ để gọi.", "warn");
         return;
@@ -1129,11 +1477,12 @@
     };
 
     window.callSpecificTicket = async function (ticketId) {
-      const currentServing = tickets.find((t) => t.status === "serving" && t.id !== ticketId);
+      const dayTickets = getTicketsForDate(selectedDateKey);
+      const currentServing = dayTickets.find((t) => t.status === "serving" && t.id !== ticketId);
       if (currentServing) {
         await updateTicketStatus(currentServing.id, "done", { completedAtMs: Date.now() });
       }
-      const target = tickets.find((t) => t.id === ticketId);
+      const target = dayTickets.find((t) => t.id === ticketId);
       if (!target) return;
       await updateTicketStatus(ticketId, "serving", { calledAtMs: Date.now() });
       await playCallChime();
@@ -1141,38 +1490,44 @@
     };
 
     window.completeActiveTicket = async function () {
-      const serving = tickets.find((t) => t.status === "serving");
+      const dayTickets = getTicketsForDate(selectedDateKey);
+      const serving = dayTickets.find((t) => t.status === "serving");
       if (!serving) return;
       await updateTicketStatus(serving.id, "done", { completedAtMs: Date.now() });
       showToast(`Đã hoàn tất ${formatQueueNumber(serving.queueNumber)} — ${serving.name}`);
     };
 
     window.skipActiveTicket = async function () {
-      const serving = tickets.find((t) => t.status === "serving");
+      const dayTickets = getTicketsForDate(selectedDateKey);
+      const serving = dayTickets.find((t) => t.status === "serving");
       if (!serving) return;
       await updateTicketStatus(serving.id, "waiting", { skippedAtMs: Date.now() });
       showToast(`Đã chuyển ${formatQueueNumber(serving.queueNumber)} về trạng thái chờ.`, "warn");
     };
 
     window.markTicketDone = async function (ticketId) {
-      const target = tickets.find((t) => t.id === ticketId);
+      const target = getTicketsForDate(selectedDateKey).find((t) => t.id === ticketId);
       if (!target) return;
       await updateTicketStatus(ticketId, "done", { completedAtMs: Date.now() });
       showToast(`Đã đánh dấu xong ${formatQueueNumber(target.queueNumber)}`);
     };
 
     window.requeueTicket = async function (ticketId) {
-      const target = tickets.find((t) => t.id === ticketId);
+      const target = getTicketsForDate(selectedDateKey).find((t) => t.id === ticketId);
       if (!target) return;
       await updateTicketStatus(ticketId, "waiting");
       showToast(`Đã đưa ${formatQueueNumber(target.queueNumber)} lại hàng chờ.`);
     };
 
     window.simulateQrScan = async function () {
-      const idx = tickets.length % SAMPLE_NAMES.length;
+      selectedDateKey = currentTodayKey;
+      syncDatePickerUI();
+      const sameDayCount = getTicketsForDate(currentTodayKey).length;
+      const idx = sameDayCount % SAMPLE_NAMES.length;
       const created = await createTicket({
         name: SAMPLE_NAMES[idx],
         phone: SAMPLE_PHONES[idx],
+        parcelCodes: SAMPLE_ORDER_SETS[idx],
         submittedAtMs: Date.now()
       });
       showToast(`Đã cấp ${formatQueueNumber(created.queueNumber)} cho ${created.name}`);
@@ -1189,18 +1544,32 @@
       const digitsOnly = phone.replace(/\D/g, "");
 
       if (!name || digitsOnly.length < 8) {
+        errorEl.textContent = "Vui lòng nhập đầy đủ Tên tài xế và Số điện thoại hợp lệ.";
+        errorEl.classList.remove("hidden");
+        return;
+      }
+
+      const orderResult = collectOrderCodesFromForm();
+      if (!orderResult.ok) {
+        errorEl.textContent = orderResult.error;
         errorEl.classList.remove("hidden");
         return;
       }
 
       errorEl.classList.add("hidden");
+      errorEl.textContent = "";
       saveDriverProfile(name, phone);
       applySavedDriverProfileToForm();
+
+      const nowMs = Date.now();
+      currentTodayKey = getLocalDateKey(nowMs);
+      selectedDateKey = currentTodayKey;
 
       const created = await createTicket({
         name,
         phone,
-        submittedAtMs: Date.now()
+        parcelCodes: orderResult.codes,
+        submittedAtMs: nowMs
       });
 
       lastSubmittedTicketId = created.id;
@@ -1212,12 +1581,16 @@
 
     window.resetMobileCheckinForm = function () {
       lastSubmittedTicketId = null;
+      document.getElementById("mobileFormError").classList.add("hidden");
+      renderOrderCodeRows([]);
       document.getElementById("mobileTicketResultBox").classList.add("hidden");
       document.getElementById("mobileCheckinFormBox").classList.remove("hidden");
       applySavedDriverProfileToForm();
     };
 
     window.openResetModal = function () {
+      const label = document.getElementById("resetModalDateLabel");
+      if (label) label.textContent = dateKeyToDisplayVN(selectedDateKey);
       const modal = document.getElementById("resetModal");
       modal.classList.remove("hidden");
       modal.classList.add("flex");
@@ -1230,10 +1603,15 @@
     };
 
     window.confirmResetQueue = async function () {
-      const existingIds = tickets.map((t) => t.id);
-      tickets = [];
-      lastSubmittedTicketId = null;
-      saveLocalTickets([]);
+      const targetDateKey = selectedDateKey;
+      const dayTickets = getTicketsForDate(targetDateKey);
+      const existingIds = dayTickets.map((t) => t.id);
+
+      allTickets = allTickets.filter((t) => getTicketDateKey(t) !== targetDateKey);
+      if (lastSubmittedTicketId && existingIds.includes(lastSubmittedTicketId)) {
+        lastSubmittedTicketId = null;
+      }
+      saveLocalTickets(allTickets);
       renderAll();
       closeResetModal();
 
@@ -1247,30 +1625,34 @@
         }
       }
 
-      showToast("Đã reset số thứ tự ca mới về #001.");
+      showToast(`Đã reset danh sách ngày ${dateKeyToDisplayVN(targetDateKey)} về #001.`);
     };
 
     window.exportQueueCsv = function () {
-      const sorted = sortTicketsFIFO(tickets);
-      const headers = ["STT", "Ma_Luot", "Thoi_Gian_Submit", "Ngay", "Ten_Tai_Xe", "So_Dien_Thoai", "Trang_Thai"];
-      const rows = sorted.map((t) => [
-        formatQueueNumber(t.queueNumber),
-        t.id,
-        t.timestampDisplay || formatTimeWithMs(t.timestampMs),
-        t.dateDisplay || formatDateVN(t.timestampMs),
-        `"${String(t.name || "").replace(/"/g, '""')}"`,
-        `"${String(t.phone || "").replace(/"/g, '""')}"`,
-        t.status
-      ]);
+      const dayTickets = getTicketsForDate(selectedDateKey);
+      const headers = ["STT", "Ma_Luot", "Thoi_Gian_Submit", "Ngay", "Ten_Tai_Xe", "So_Dien_Thoai", "Ma_Don_Hang", "Trang_Thai"];
+      const rows = dayTickets.map((t) => {
+        const codesStr = Array.isArray(t.parcelCodes) ? t.parcelCodes.join(" | ") : "";
+        return [
+          formatQueueNumber(t.queueNumber),
+          t.id,
+          t.timestampDisplay || formatTimeWithMs(t.timestampMs),
+          t.dateDisplay || dateKeyToDisplayVN(selectedDateKey),
+          `"${String(t.name || "").replace(/"/g, '""')}"`,
+          `"${String(t.phone || "").replace(/"/g, '""')}"`,
+          `"${String(codesStr).replace(/"/g, '""')}"`,
+          t.status
+        ];
+      });
       const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `hang-cho-kho-${formatDateVN(Date.now()).replace(/\//g, "-")}.csv`;
+      a.download = `hang-cho-kho-${dateKeyToDisplayVN(selectedDateKey).replace(/\//g, "-")}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast("Đã xuất file CSV danh sách hàng chờ.");
+      showToast(`Đã xuất file CSV ngày ${dateKeyToDisplayVN(selectedDateKey)}.`);
     };
 
     function buildCheckinUrl(warehouseName) {
@@ -1419,21 +1801,24 @@
             snapshot.forEach((docSnap) => {
               const data = docSnap.data() || {};
               const tsMs = Number(data.timestampMs) || (data.submittedAt?.toMillis ? data.submittedAt.toMillis() : Date.now());
+              const derivedDateKey = getTicketDateKey({ ...data, timestampMs: tsMs });
               cloudList.push({
                 id: docSnap.id,
                 name: data.name || "",
                 phone: data.phone || "",
+                parcelCodes: Array.isArray(data.parcelCodes) ? data.parcelCodes : [],
                 queueNumber: Number(data.queueNumber) || 1,
                 status: data.status || "waiting",
+                dateKey: derivedDateKey,
                 timestampMs: tsMs,
                 timestampDisplay: data.timestampDisplay || formatTimeWithMs(tsMs),
-                dateDisplay: data.dateDisplay || formatDateVN(tsMs),
+                dateDisplay: data.dateDisplay || dateKeyToDisplayVN(derivedDateKey),
                 timestampIso: data.timestampIso || new Date(tsMs).toISOString()
               });
             });
 
-            tickets = recalculateQueueNumbers(cloudList);
-            saveLocalTickets(tickets);
+            allTickets = cloudList;
+            saveLocalTickets(allTickets);
             renderAll();
           },
           (err) => {
@@ -1475,7 +1860,9 @@
       }
     }
 
-    tickets = loadLocalTickets();
+    allTickets = loadLocalTickets();
+    renderOrderCodeRows([]);
+    syncDatePickerUI();
     updateClock();
     setInterval(updateClock, 1000);
     applySavedDriverProfileToForm();
