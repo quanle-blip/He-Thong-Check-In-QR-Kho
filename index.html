@@ -91,19 +91,32 @@
   <header class="bg-[#EE4D2D] text-white border-b border-[#FF7337] sticky top-0 z-30 shadow-sm no-print">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
       <div class="flex flex-wrap items-center justify-between gap-3 py-3">
-        <!-- Brand & Warehouse Badge -->
+        <!-- Brand & Warehouse Selector -->
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-white text-[#EE4D2D] flex items-center justify-center font-extrabold text-lg shadow-md border border-[#FF7337]">
+          <div class="w-10 h-10 rounded-xl bg-white text-[#EE4D2D] flex items-center justify-center font-extrabold text-lg shadow-md border border-[#FF7337] shrink-0">
             QR
           </div>
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">HỆ THỐNG SỐ THỨ TỰ KHO</h1>
-              <span id="warehouseBadge" class="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-[#D73211] text-white border border-[#FF7337]">
-                Kho 4H Long Bien
-              </span>
+              <div class="relative inline-flex items-center">
+                <select
+                  id="headerWarehouseSelect"
+                  onchange="selectWarehouse(this.value, true)"
+                  aria-label="Chọn kho làm việc"
+                  class="appearance-none cursor-pointer text-xs font-mono font-bold pl-2.5 pr-7 py-1 rounded-lg bg-white text-[#D73211] border border-[#FF7337] shadow-xs focus:outline-none focus:ring-2 focus:ring-white"
+                >
+                  <option value="VNHN">VNHN — Long Biên</option>
+                  <option value="VNHN2">VNHN2 — Đống Đa</option>
+                  <option value="VNHN3">VNHN3 — Từ Liêm</option>
+                  <option value="VNHN4">VNHN4 — Thanh Trì</option>
+                </select>
+                <svg class="w-3.5 h-3.5 text-[#D73211] pointer-events-none absolute right-2" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
             </div>
-            <p class="text-xs text-[#FFF3F0]">Tự động cấp STT &amp; sắp xếp theo Timestamp (FIFO)</p>
+            <p class="text-xs text-[#FFF3F0]">Dữ liệu &amp; STT tách độc lập theo từng kho • Sắp xếp Timestamp (FIFO)</p>
           </div>
         </div>
 
@@ -157,7 +170,7 @@
       <div class="flex items-start sm:items-center gap-2.5">
         <span id="cloudBannerIcon" class="text-base shrink-0">☁️</span>
         <p id="cloudBannerText" class="font-medium">
-          Đang kết nối Firebase Firestore (<strong>he-thong-qr-kho</strong> • nhánh <strong>warehouse_queue</strong>) để đồng bộ trực tiếp giữa điện thoại và màn hình kho.
+          Đang kết nối Firebase Firestore (<strong>he-thong-qr-kho</strong> • <strong>VNHN — Long Biên</strong>) đồng bộ trực tiếp đa thiết bị.
         </p>
       </div>
       <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">
@@ -193,10 +206,15 @@
         <div class="lg:col-span-7 bg-[#D73211] text-white rounded-2xl p-5 sm:p-6 border border-[#FF7337] shadow-lg flex flex-col justify-between">
           <div class="flex items-start justify-between gap-4">
             <div>
-              <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white text-[#D73211] border border-[#FF7337]">
-                <span class="w-2 h-2 rounded-full bg-[#EE4D2D] animate-ping"></span>
-                Đang gọi / xử lý tại kho
-              </span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white text-[#D73211] border border-[#FF7337]">
+                  <span class="w-2 h-2 rounded-full bg-[#EE4D2D] animate-ping"></span>
+                  Đang gọi / xử lý tại kho
+                </span>
+                <span id="activeWarehousePill" class="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-[#A82006] text-white border border-[#FF7337]">
+                  VNHN — Long Biên
+                </span>
+              </div>
               <h2 class="text-sm text-[#FFF3F0] mt-2">Nhân viên đọc số theo thứ tự Timestamp (sớm nhất trước)</h2>
             </div>
 
@@ -249,7 +267,7 @@
         <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-[#FF7337]/50 shadow-md flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between gap-2 mb-3">
-              <h3 id="summaryHeading" class="text-sm font-bold uppercase tracking-wider text-[#D73211]">Tổng quan hàng chờ hôm nay</h3>
+              <h3 id="summaryHeading" class="text-sm font-bold uppercase tracking-wider text-[#D73211]">Tổng quan VNHN hôm nay</h3>
               <span class="text-xs font-mono text-[#A82006]">Auto-Sort: Timestamp ↑ &amp; STT ↑</span>
             </div>
 
@@ -294,18 +312,18 @@
         </div>
       </div>
 
-      <!-- Queue List Table (Filtered by Selected Date, Sorted Strictly by Timestamp & Queue Number) -->
+      <!-- Queue List Table (Filtered by Warehouse + Selected Date, Sorted Strictly by Timestamp & Queue Number) -->
       <div class="bg-white rounded-2xl border border-[#FF7337]/50 shadow-md overflow-hidden">
         <div class="p-4 sm:p-5 border-b border-[#FFD6CC] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <h3 class="text-base sm:text-lg font-bold text-[#1E1410]">Danh sách chờ theo Timestamp &amp; Số thứ tự</h3>
+              <h3 id="tableHeadingTitle" class="text-base sm:text-lg font-bold text-[#1E1410]">Danh sách chờ — VNHN (Long Biên)</h3>
               <span id="viewingDateBadge" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#FFF3F0] text-[#D73211] border border-[#FF7337]/50">
                 Hôm nay
               </span>
             </div>
             <p class="text-xs text-[#6E1605] mt-0.5">
-              Qua 24h hệ thống tự động về <strong class="text-[#D73211]">0</strong> cho ngày mới. Chọn ngày bên cạnh để xem lại lịch sử các ngày đã qua.
+              Dữ liệu tách biệt theo từng kho và tự động về <strong class="text-[#D73211]">0</strong> sau 24h. Chọn ngày bên cạnh để xem lại lịch sử các ngày đã qua.
             </p>
           </div>
 
@@ -364,8 +382,8 @@
           <div class="w-12 h-12 rounded-2xl bg-[#FFF3F0] text-[#EE4D2D] border border-[#FF7337]/40 flex items-center justify-center mx-auto mb-3 font-mono font-bold text-lg">
             QR
           </div>
-          <p id="emptyQueueTitle" class="text-sm font-semibold text-[#1E1410]">Chưa có lượt quét nào trong ngày này</p>
-          <p id="emptyQueueSubtitle" class="text-xs text-[#6E1605] mt-1">Danh sách sẽ tự động bắt đầu lại từ #001 khi có tài xế quét QR, hoặc bạn có thể chọn ngày khác ở ô Ngày phía trên để xem lại.</p>
+          <p id="emptyQueueTitle" class="text-sm font-semibold text-[#1E1410]">Chưa có lượt quét nào hôm nay</p>
+          <p id="emptyQueueSubtitle" class="text-xs text-[#6E1605] mt-1">Danh sách đã làm mới theo ngày hôm nay. Khi tài xế quét QR sẽ tự cấp từ #001, hoặc chọn ngày khác ở ô Ngày phía trên để xem lịch sử.</p>
         </div>
       </div>
     </section>
@@ -378,16 +396,25 @@
         <!-- Config Panel -->
         <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-[#FF7337]/50 shadow-md space-y-4 no-print">
           <div>
-            <h2 class="text-lg font-bold text-[#1E1410]">Tạo mã QR dán tại cửa kho</h2>
+            <h2 class="text-lg font-bold text-[#1E1410]">Tạo mã QR dán tại cửa từng kho</h2>
             <p class="text-xs text-[#6E1605] mt-1">
-              Tài xế hoặc nhân viên dùng camera điện thoại / Zalo quét mã QR này để mở trang lấy số thứ tự ngay lập tức.
+              Mỗi kho có một đường dẫn và mã QR độc lập. Tài xế quét mã QR tại cửa kho nào sẽ tự động nhận STT riêng của kho đó.
             </p>
           </div>
 
           <div class="space-y-3">
             <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">Mã / Tên khu vực kho</label>
-              <input id="qrWarehouseInput" type="text" value="Kho 4H Long Bien" oninput="updateQrCode()" class="w-full px-3.5 py-2.5 rounded-xl border border-[#FF7337]/60 text-sm font-mono text-[#1E1410] focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]" />
+              <label for="qrWarehouseSelect" class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">Chọn kho tạo mã QR</label>
+              <select
+                id="qrWarehouseSelect"
+                onchange="selectWarehouse(this.value, true)"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-[#FF7337]/60 text-sm font-mono font-bold text-[#1E1410] bg-white focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]"
+              >
+                <option value="VNHN">VNHN — Long Biên</option>
+                <option value="VNHN2">VNHN2 — Đống Đa</option>
+                <option value="VNHN3">VNHN3 — Từ Liêm</option>
+                <option value="VNHN4">VNHN4 — Thanh Trì</option>
+              </select>
             </div>
 
             <div>
@@ -396,11 +423,30 @@
             </div>
 
             <div>
-              <label class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">Đường dẫn check-in được nhúng trong QR</label>
+              <label class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">Đường dẫn check-in riêng của kho</label>
               <div class="flex items-center gap-2">
                 <input id="qrTargetUrl" type="text" readonly class="w-full px-3 py-2 rounded-xl bg-[#FFF3F0] border border-[#FF7337]/40 text-xs font-mono text-[#6E1605]" />
                 <button onclick="copyQrUrl()" class="px-3 py-2 rounded-xl bg-[#EE4D2D] hover:bg-[#D73211] text-white text-xs font-semibold shrink-0 transition">
                   Copy
+                </button>
+              </div>
+            </div>
+
+            <!-- Quick Switcher for All 4 Warehouses -->
+            <div class="pt-1">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-[#A82006] mb-1.5">Chuyển nhanh 4 kho</div>
+              <div class="grid grid-cols-2 gap-1.5" id="qrQuickWarehouseButtons">
+                <button type="button" data-wh="VNHN" onclick="selectWarehouse('VNHN', true)" class="qr-wh-pill px-2.5 py-2 rounded-xl text-xs font-mono font-bold border text-left transition">
+                  VNHN • Long Biên
+                </button>
+                <button type="button" data-wh="VNHN2" onclick="selectWarehouse('VNHN2', true)" class="qr-wh-pill px-2.5 py-2 rounded-xl text-xs font-mono font-bold border text-left transition">
+                  VNHN2 • Đống Đa
+                </button>
+                <button type="button" data-wh="VNHN3" onclick="selectWarehouse('VNHN3', true)" class="qr-wh-pill px-2.5 py-2 rounded-xl text-xs font-mono font-bold border text-left transition">
+                  VNHN3 • Từ Liêm
+                </button>
+                <button type="button" data-wh="VNHN4" onclick="selectWarehouse('VNHN4', true)" class="qr-wh-pill px-2.5 py-2 rounded-xl text-xs font-mono font-bold border text-left transition">
+                  VNHN4 • Thanh Trì
                 </button>
               </div>
             </div>
@@ -426,7 +472,9 @@
             <div class="bg-[#EE4D2D] text-white px-6 py-4 text-center border-b-4 border-[#D73211]">
               <div class="text-xs font-bold uppercase tracking-widest text-[#FFF3F0]">CHECK-IN INBOUND / OUTBOUND</div>
               <h3 class="text-xl sm:text-2xl font-extrabold mt-1">QUÉT MÃ QR LẤY SỐ THỨ TỰ</h3>
-              <p id="posterWarehouseLabel" class="font-mono text-xs text-[#FFF3F0] mt-1">Kho 4H Long Bien</p>
+              <div class="mt-2 inline-block px-3.5 py-1 rounded-full bg-white text-[#D73211] font-mono text-sm font-extrabold">
+                <span id="posterWarehouseLabel">KHO VNHN — LONG BIÊN</span>
+              </div>
             </div>
 
             <div class="p-6 sm:p-8 flex flex-col items-center justify-center bg-white">
@@ -460,20 +508,39 @@
       <div class="max-w-md mx-auto">
         <div class="bg-white rounded-3xl border border-[#FF7337]/50 shadow-lg overflow-hidden">
           <div class="bg-gradient-to-r from-[#D73211] via-[#EE4D2D] to-[#FF5722] text-white p-5">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white text-[#D73211] border border-[#FF7337]">
                 CHECK-IN ĐIỆN THOẠI
               </span>
-              <span id="mobileWarehouseTag" class="text-xs font-mono text-[#FFF3F0]">Kho 4H Long Bien</span>
+              <span id="mobileWarehouseTag" class="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-[#A82006] text-white border border-[#FF7337]">
+                VNHN — Long Biên
+              </span>
             </div>
             <h2 class="text-xl font-extrabold mt-3">Lấy số thứ tự vào kho</h2>
             <p class="text-xs text-[#FFF3F0] mt-1">
-              Hệ thống ghi nhận chính xác thời điểm (Timestamp) và cấp số tự động.
+              Hệ thống ghi nhận chính xác thời điểm (Timestamp) và cấp số riêng cho từng kho.
             </p>
           </div>
 
           <!-- Form State -->
           <div id="mobileCheckinFormBox" class="p-5 sm:p-6 space-y-4">
+            <!-- Warehouse confirmation / switcher on mobile -->
+            <div class="p-3 rounded-xl bg-[#FFF3F0] border border-[#FF7337]/50 flex items-center justify-between gap-2">
+              <label for="mobileWarehouseSelect" class="text-xs font-bold uppercase tracking-wider text-[#A82006] shrink-0">
+                Kho nhận hàng:
+              </label>
+              <select
+                id="mobileWarehouseSelect"
+                onchange="selectWarehouse(this.value, false)"
+                class="font-mono text-xs font-extrabold text-[#D73211] bg-white px-2.5 py-1.5 rounded-lg border border-[#FF7337]/60 focus:outline-none focus:ring-2 focus:ring-[#EE4D2D]"
+              >
+                <option value="VNHN">VNHN — Long Biên</option>
+                <option value="VNHN2">VNHN2 — Đống Đa</option>
+                <option value="VNHN3">VNHN3 — Từ Liêm</option>
+                <option value="VNHN4">VNHN4 — Thanh Trì</option>
+              </select>
+            </div>
+
             <div>
               <label for="inputDriverName" class="block text-xs font-bold uppercase tracking-wider text-[#A82006] mb-1">
                 Tên tài xế <span class="text-[#EE4D2D]">*</span>
@@ -528,6 +595,9 @@
             </div>
 
             <div class="p-5 rounded-2xl bg-[#D73211] text-white border border-[#FF7337]">
+              <div id="ticketWarehouseBanner" class="text-xs font-mono font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white text-[#D73211] inline-block mb-1.5">
+                VNHN — Long Biên
+              </div>
               <div class="text-xs uppercase tracking-widest text-[#FFF3F0]">Số thứ tự (STT)</div>
               <div id="ticketQueueNumber" class="font-mono text-5xl font-extrabold text-white tabular-nums my-2">#001</div>
               <div class="text-xs text-[#FFF3F0]">
@@ -536,6 +606,10 @@
             </div>
 
             <div class="p-3.5 rounded-2xl bg-[#FFF3F0] border border-[#FF7337]/40 text-left space-y-2 text-xs">
+              <div class="flex justify-between gap-2">
+                <span class="text-[#6E1605]">Kho tiếp nhận:</span>
+                <span id="ticketWarehouseDetail" class="font-mono font-bold text-[#D73211] text-right">VNHN — Long Biên</span>
+              </div>
               <div class="flex justify-between gap-2">
                 <span class="text-[#6E1605]">Tên tài xế:</span>
                 <span id="ticketName" class="font-bold text-[#1E1410] text-right">-</span>
@@ -574,7 +648,7 @@
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 border border-[#FF7337]/60 shadow-2xl space-y-4">
       <h3 class="text-lg font-bold text-[#1E1410]">Reset số thứ tự ca mới?</h3>
       <p class="text-sm text-[#6E1605]">
-        Thao tác này sẽ xóa danh sách số thứ tự của ngày <strong id="resetModalDateLabel" class="font-mono text-[#D73211]">--/--/----</strong> và bắt đầu lại từ <strong class="font-mono text-[#D73211]">#001</strong>. Dữ liệu các ngày khác vẫn được giữ nguyên.
+        Thao tác này chỉ xóa danh sách của <strong id="resetModalWarehouseLabel" class="font-mono text-[#D73211]">VNHN — Long Biên</strong> trong ngày <strong id="resetModalDateLabel" class="font-mono text-[#D73211]">--/--/----</strong> và bắt đầu lại từ <strong class="font-mono text-[#D73211]">#001</strong>. Các kho khác không bị ảnh hưởng.
       </p>
       <div class="flex justify-end gap-2.5 pt-2">
         <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] transition">
@@ -597,7 +671,7 @@
           </span>
           <h3 class="text-lg font-bold text-[#1E1410] mt-1.5">Cấu hình Firebase cho nhiều thiết bị</h3>
           <p class="text-xs text-[#6E1605] mt-0.5">
-            Đã nhúng sẵn cấu hình <strong>he-thong-qr-kho</strong> cho mọi thiết bị. Bạn chỉ cần mở modal này nếu muốn ghi đè cấu hình khác hoặc khôi phục mặc định.
+            Đã nhúng sẵn cấu hình <strong>he-thong-qr-kho</strong> cho cả 4 kho (VNHN, VNHN2, VNHN3, VNHN4). Bạn chỉ cần mở mục này nếu muốn đổi dự án Firebase khác.
           </p>
         </div>
         <button onclick="closeCloudConfigModal()" class="text-[#6E1605] hover:text-[#D73211] font-bold text-lg leading-none px-1">✕</button>
@@ -648,7 +722,15 @@
     const STORAGE_KEY_DRIVER_PROFILE = "warehouse_qr_driver_profile_v1";
     const STORAGE_KEY_FIREBASE_CONFIG = "warehouse_qr_firebase_config_v1";
     const STORAGE_KEY_BANNER_DISMISSED = "warehouse_qr_banner_dismissed_v1";
+    const STORAGE_KEY_SELECTED_WAREHOUSE = "warehouse_qr_selected_wh_v1";
     const DEFAULT_ORDER_ROW_COUNT = 5;
+
+    const WAREHOUSES = {
+      VNHN:  { code: "VNHN",  area: "Long Biên", label: "VNHN — Long Biên" },
+      VNHN2: { code: "VNHN2", area: "Đống Đa",   label: "VNHN2 — Đống Đa" },
+      VNHN3: { code: "VNHN3", area: "Từ Liêm",   label: "VNHN3 — Từ Liêm" },
+      VNHN4: { code: "VNHN4", area: "Thanh Trì", label: "VNHN4 — Thanh Trì" }
+    };
 
     const DEFAULT_FIREBASE_CONFIG = {
       apiKey: "AIzaSyBBTkP-XTIuUe_IiWZwszse4tGmyS3mAaY",
@@ -687,6 +769,55 @@
       ["999-N", "1000-B"]
     ];
 
+    function resolveWarehouseCode(rawInput) {
+      const val = String(rawInput || "").trim();
+      if (!val) return "VNHN";
+      const upper = val.toUpperCase();
+      if (WAREHOUSES[upper]) return upper;
+
+      const lower = val.toLowerCase();
+      if (lower.includes("đống đa") || lower.includes("dong da")) return "VNHN2";
+      if (lower.includes("từ liêm") || lower.includes("tu liem")) return "VNHN3";
+      if (lower.includes("thanh trì") || lower.includes("thanh tri")) return "VNHN4";
+      if (lower.includes("long biên") || lower.includes("long bien")) return "VNHN";
+      return "VNHN";
+    }
+
+    function getWarehouseMeta(code) {
+      return WAREHOUSES[resolveWarehouseCode(code)] || WAREHOUSES.VNHN;
+    }
+
+    function getTicketWarehouseCode(ticket) {
+      if (ticket && ticket.warehouseCode) {
+        return resolveWarehouseCode(ticket.warehouseCode);
+      }
+      if (ticket && ticket.warehouse) {
+        return resolveWarehouseCode(ticket.warehouse);
+      }
+      return "VNHN";
+    }
+
+    function getInitialWarehouseCode() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const fromUrl = params.get("wh") || params.get("warehouse");
+        if (fromUrl && fromUrl.trim()) {
+          return resolveWarehouseCode(fromUrl);
+        }
+      } catch (e) {
+        // Ignore URL parsing error
+      }
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_SELECTED_WAREHOUSE);
+        if (saved && WAREHOUSES[saved]) {
+          return saved;
+        }
+      } catch (e) {
+        // Ignore storage error
+      }
+      return "VNHN";
+    }
+
     function getLocalDateKey(ms = Date.now()) {
       const d = new Date(ms);
       const yyyy = d.getFullYear();
@@ -714,6 +845,7 @@
     }
 
     let allTickets = [];
+    let currentWarehouseCode = getInitialWarehouseCode();
     let currentTodayKey = getLocalDateKey(Date.now());
     let selectedDateKey = currentTodayKey;
     let activeFilter = "all";
@@ -723,6 +855,53 @@
     let currentUser = null;
     let db = null;
     let unsubscribeTickets = null;
+
+    function syncWarehouseUI() {
+      const meta = getWarehouseMeta(currentWarehouseCode);
+      const headerSelect = document.getElementById("headerWarehouseSelect");
+      const qrSelect = document.getElementById("qrWarehouseSelect");
+      const mobileSelect = document.getElementById("mobileWarehouseSelect");
+      const activePill = document.getElementById("activeWarehousePill");
+      const tableTitle = document.getElementById("tableHeadingTitle");
+      const mobileTag = document.getElementById("mobileWarehouseTag");
+
+      if (headerSelect && headerSelect.value !== meta.code) headerSelect.value = meta.code;
+      if (qrSelect && qrSelect.value !== meta.code) qrSelect.value = meta.code;
+      if (mobileSelect && mobileSelect.value !== meta.code) mobileSelect.value = meta.code;
+      if (activePill) activePill.textContent = meta.label;
+      if (tableTitle) tableTitle.textContent = `Danh sách chờ — ${meta.label}`;
+      if (mobileTag) mobileTag.textContent = meta.label;
+
+      document.querySelectorAll(".qr-wh-pill").forEach((btn) => {
+        const isCurrent = btn.getAttribute("data-wh") === meta.code;
+        btn.className = isCurrent
+          ? "qr-wh-pill px-2.5 py-2 rounded-xl text-xs font-mono font-bold border text-left transition bg-[#EE4D2D] text-white border-[#D73211] shadow-xs"
+          : "qr-wh-pill px-2.5 py-2 rounded-xl text-xs font-mono font-bold border text-left transition bg-[#FFF3F0] text-[#6E1605] border-[#FF7337]/40 hover:bg-[#FFD6CC]";
+      });
+    }
+
+    window.selectWarehouse = function (newCode, persistPreference = true) {
+      const resolved = resolveWarehouseCode(newCode);
+      currentWarehouseCode = resolved;
+      if (persistPreference) {
+        try {
+          localStorage.setItem(STORAGE_KEY_SELECTED_WAREHOUSE, resolved);
+        } catch (e) {
+          // Ignore storage error
+        }
+      }
+      syncWarehouseUI();
+      updateQrCode();
+      renderAll();
+      const meta = getWarehouseMeta(resolved);
+      updateSyncStatusUI(
+        isCloudMode ? "cloud" : "local",
+        isCloudMode
+          ? `Đang đồng bộ trực tiếp qua Firestore (<strong>${getActiveFirebaseConfig().config.projectId}</strong> • <strong>${meta.label}</strong>).`
+          : undefined
+      );
+      showToast(`Đã chuyển sang kho ${meta.label}.`);
+    };
 
     function normalizeOrderCode(rawValue) {
       const cleaned = String(rawValue || "").trim().toUpperCase();
@@ -1012,11 +1191,15 @@
       });
     }
 
-    function getTicketsForDate(dateKey) {
-      const dayList = allTickets.filter((t) => getTicketDateKey(t) === dateKey);
-      const sorted = sortTicketsFIFO(dayList);
+    function getTicketsForWarehouseAndDate(warehouseCode, dateKey) {
+      const resolvedWh = resolveWarehouseCode(warehouseCode);
+      const filtered = allTickets.filter(
+        (t) => getTicketWarehouseCode(t) === resolvedWh && getTicketDateKey(t) === dateKey
+      );
+      const sorted = sortTicketsFIFO(filtered);
       return sorted.map((item, idx) => ({
         ...item,
+        warehouseCode: resolvedWh,
         dateKey,
         queueNumber: idx + 1
       }));
@@ -1027,6 +1210,7 @@
       const badge = document.getElementById("viewingDateBadge");
       const btnToday = document.getElementById("btnTodayDate");
       const summaryHeading = document.getElementById("summaryHeading");
+      const meta = getWarehouseMeta(currentWarehouseCode);
 
       if (picker && picker.value !== selectedDateKey) {
         picker.value = selectedDateKey;
@@ -1048,8 +1232,8 @@
 
       if (summaryHeading) {
         summaryHeading.textContent = isToday
-          ? "Tổng quan hàng chờ hôm nay"
-          : `Tổng quan ngày ${displayVN}`;
+          ? `Tổng quan ${meta.code} hôm nay`
+          : `Tổng quan ${meta.code} ngày ${displayVN}`;
       }
     }
 
@@ -1154,20 +1338,21 @@
       const bannerIcon = document.getElementById("cloudBannerIcon");
       const bannerText = document.getElementById("cloudBannerText");
       const dismissed = localStorage.getItem(STORAGE_KEY_BANNER_DISMISSED) === "1";
+      const meta = getWarehouseMeta(currentWarehouseCode);
 
       if (mode === "cloud") {
         isCloudMode = true;
-        if (pillText) pillText.textContent = `Đồng bộ Cloud (${COLLECTION_NAME})`;
+        if (pillText) pillText.textContent = `Cloud • ${meta.code}`;
         if (bannerIcon) bannerIcon.textContent = "☁️";
         if (bannerText) {
-          bannerText.innerHTML = detailText || `Đang đồng bộ trực tiếp qua Firebase Firestore (<strong>${COLLECTION_NAME}</strong>). Mọi điện thoại và màn hình kho đều cập nhật theo thời gian thực.`;
+          bannerText.innerHTML = detailText || `Đang đồng bộ trực tiếp qua Firebase Firestore (<strong>${COLLECTION_NAME}</strong> • <strong>${meta.label}</strong>). Dữ liệu mỗi kho hoàn toàn độc lập.`;
         }
         if (banner) {
           banner.classList.toggle("hidden", dismissed);
         }
       } else {
         isCloudMode = false;
-        if (pillText) pillText.textContent = "Chế độ dự phòng cục bộ";
+        if (pillText) pillText.textContent = `Cục bộ • ${meta.code}`;
         if (bannerIcon) bannerIcon.textContent = "⚠️";
         if (bannerText) {
           bannerText.innerHTML = detailText || "Đang dùng <strong>chế độ dự phòng cục bộ trên thiết bị này</strong>. Bấm <strong>Thiết lập Firebase</strong> để đồng bộ đa thiết bị.";
@@ -1179,8 +1364,11 @@
     }
 
     function renderAll() {
+      syncWarehouseUI();
       syncDatePickerUI();
-      const dayTickets = getTicketsForDate(selectedDateKey);
+
+      const meta = getWarehouseMeta(currentWarehouseCode);
+      const dayTickets = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey);
       const waitingTickets = dayTickets.filter((t) => t.status === "waiting");
       const servingTicket = dayTickets.find((t) => t.status === "serving") || null;
       const doneTickets = dayTickets.filter((t) => t.status === "done");
@@ -1216,9 +1404,9 @@
         btnSkip.disabled = false;
       } else {
         numEl.textContent = "---";
-        nameEl.textContent = waitingTickets.length > 0 ? "Sẵn sàng gọi lượt tiếp theo" : "Chưa có lượt đang xử lý";
+        nameEl.textContent = waitingTickets.length > 0 ? `Sẵn sàng gọi lượt tại ${meta.code}` : "Chưa có lượt đang xử lý";
         metaEl.textContent = waitingTickets.length > 0
-          ? `Còn ${waitingTickets.length} lượt đang chờ theo Timestamp`
+          ? `Còn ${waitingTickets.length} lượt đang chờ tại ${meta.label}`
           : "Nhấn 'Gọi số tiếp theo' hoặc tạo lượt check-in mới";
         ordersEl.textContent = "";
         tsBadge.classList.add("hidden");
@@ -1245,12 +1433,12 @@
         const isToday = selectedDateKey === currentTodayKey;
         if (emptyTitle) {
           emptyTitle.textContent = isToday
-            ? "Chưa có lượt quét nào hôm nay"
-            : `Không có dữ liệu check-in ngày ${dateKeyToDisplayVN(selectedDateKey)}`;
+            ? `Chưa có lượt quét nào hôm nay tại ${meta.label}`
+            : `Không có dữ liệu check-in ngày ${dateKeyToDisplayVN(selectedDateKey)} tại ${meta.label}`;
         }
         if (emptySubtitle) {
           emptySubtitle.textContent = isToday
-            ? "Danh sách đã làm mới theo ngày hôm nay. Khi tài xế quét QR sẽ tự cấp từ #001, hoặc chọn ngày khác ở ô Ngày phía trên để xem lịch sử."
+            ? "Mỗi kho có hàng chờ độc lập và tự làm mới mỗi ngày. Tài xế quét QR của kho này sẽ bắt đầu từ #001."
             : "Bạn có thể chọn ngày khác ở ô Ngày phía trên hoặc bấm nút Hôm nay để quay lại danh sách hiện tại.";
         }
       } else {
@@ -1299,13 +1487,18 @@
       if (lastSubmittedTicketId) {
         const rawTicket = allTickets.find((t) => t.id === lastSubmittedTicketId);
         if (rawTicket) {
+          const ticketWhCode = getTicketWarehouseCode(rawTicket);
+          const ticketWhMeta = getWarehouseMeta(ticketWhCode);
           const ticketDayKey = getTicketDateKey(rawTicket);
-          const sameDayTickets = getTicketsForDate(ticketDayKey);
-          const ticket = sameDayTickets.find((t) => t.id === lastSubmittedTicketId) || rawTicket;
-          const aheadCount = sameDayTickets.filter(
+          const sameWhDayTickets = getTicketsForWarehouseAndDate(ticketWhCode, ticketDayKey);
+          const ticket = sameWhDayTickets.find((t) => t.id === lastSubmittedTicketId) || rawTicket;
+          const aheadCount = sameWhDayTickets.filter(
             (item) => (item.status === "waiting" || item.status === "serving") && (Number(item.timestampMs) || 0) < (Number(ticket.timestampMs) || 0)
           ).length;
           const codes = Array.isArray(ticket.parcelCodes) ? ticket.parcelCodes : [];
+
+          document.getElementById("ticketWarehouseBanner").textContent = ticketWhMeta.label;
+          document.getElementById("ticketWarehouseDetail").textContent = ticketWhMeta.label;
           document.getElementById("ticketQueueNumber").textContent = formatQueueNumber(ticket.queueNumber);
           document.getElementById("ticketAheadCount").textContent = String(aheadCount);
           document.getElementById("ticketName").textContent = ticket.name || "-";
@@ -1380,17 +1573,22 @@
       }
     }
 
-    async function createTicket({ name, phone, parcelCodes = [], submittedAtMs = Date.now() }) {
+    async function createTicket({ warehouseCode = currentWarehouseCode, name, phone, parcelCodes = [], submittedAtMs = Date.now() }) {
+      const resolvedWh = resolveWarehouseCode(warehouseCode);
+      const whMeta = getWarehouseMeta(resolvedWh);
       const cleanName = String(name || "").trim();
       const cleanPhone = String(phone || "").trim();
       const cleanCodes = Array.isArray(parcelCodes) ? parcelCodes : [];
       const ticketDateKey = getLocalDateKey(submittedAtMs);
-      const existingSameDay = getTicketsForDate(ticketDateKey);
-      const id = `drv-${submittedAtMs}-${Math.random().toString(36).slice(2, 7)}`;
-      const nextQueueNum = existingSameDay.length + 1;
+      const existingSameWhDay = getTicketsForWarehouseAndDate(resolvedWh, ticketDateKey);
+      const id = `${resolvedWh}-drv-${submittedAtMs}-${Math.random().toString(36).slice(2, 7)}`;
+      const nextQueueNum = existingSameWhDay.length + 1;
 
       const newTicket = {
         id,
+        warehouseCode: resolvedWh,
+        warehouseArea: whMeta.area,
+        warehouseLabel: whMeta.label,
         name: cleanName,
         phone: cleanPhone,
         parcelCodes: cleanCodes,
@@ -1405,8 +1603,8 @@
       };
 
       await persistTicket(newTicket);
-      const sameDayAfter = getTicketsForDate(ticketDateKey);
-      return sameDayAfter.find((t) => t.id === id) || newTicket;
+      const sameWhDayAfter = getTicketsForWarehouseAndDate(resolvedWh, ticketDateKey);
+      return sameWhDayAfter.find((t) => t.id === id) || newTicket;
     }
 
     window.switchTab = function (tabName) {
@@ -1461,23 +1659,23 @@
     };
 
     window.callNextInQueue = async function () {
-      const dayTickets = getTicketsForDate(selectedDateKey);
+      const dayTickets = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey);
       const currentServing = dayTickets.find((t) => t.status === "serving");
       if (currentServing) {
         await updateTicketStatus(currentServing.id, "done", { completedAtMs: Date.now() });
       }
-      const nextWaiting = getTicketsForDate(selectedDateKey).find((t) => t.status === "waiting");
+      const nextWaiting = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey).find((t) => t.status === "waiting");
       if (!nextWaiting) {
         showToast("Không còn lượt đang chờ để gọi.", "warn");
         return;
       }
       await updateTicketStatus(nextWaiting.id, "serving", { calledAtMs: Date.now() });
       await playCallChime();
-      showToast(`Đang gọi ${formatQueueNumber(nextWaiting.queueNumber)} — ${nextWaiting.name}`);
+      showToast(`[${currentWarehouseCode}] Đang gọi ${formatQueueNumber(nextWaiting.queueNumber)} — ${nextWaiting.name}`);
     };
 
     window.callSpecificTicket = async function (ticketId) {
-      const dayTickets = getTicketsForDate(selectedDateKey);
+      const dayTickets = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey);
       const currentServing = dayTickets.find((t) => t.status === "serving" && t.id !== ticketId);
       if (currentServing) {
         await updateTicketStatus(currentServing.id, "done", { completedAtMs: Date.now() });
@@ -1486,58 +1684,63 @@
       if (!target) return;
       await updateTicketStatus(ticketId, "serving", { calledAtMs: Date.now() });
       await playCallChime();
-      showToast(`Đang gọi ${formatQueueNumber(target.queueNumber)} — ${target.name}`);
+      showToast(`[${currentWarehouseCode}] Đang gọi ${formatQueueNumber(target.queueNumber)} — ${target.name}`);
     };
 
     window.completeActiveTicket = async function () {
-      const dayTickets = getTicketsForDate(selectedDateKey);
+      const dayTickets = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey);
       const serving = dayTickets.find((t) => t.status === "serving");
       if (!serving) return;
       await updateTicketStatus(serving.id, "done", { completedAtMs: Date.now() });
-      showToast(`Đã hoàn tất ${formatQueueNumber(serving.queueNumber)} — ${serving.name}`);
+      showToast(`[${currentWarehouseCode}] Đã hoàn tất ${formatQueueNumber(serving.queueNumber)} — ${serving.name}`);
     };
 
     window.skipActiveTicket = async function () {
-      const dayTickets = getTicketsForDate(selectedDateKey);
+      const dayTickets = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey);
       const serving = dayTickets.find((t) => t.status === "serving");
       if (!serving) return;
       await updateTicketStatus(serving.id, "waiting", { skippedAtMs: Date.now() });
-      showToast(`Đã chuyển ${formatQueueNumber(serving.queueNumber)} về trạng thái chờ.`, "warn");
+      showToast(`[${currentWarehouseCode}] Đã chuyển ${formatQueueNumber(serving.queueNumber)} về trạng thái chờ.`, "warn");
     };
 
     window.markTicketDone = async function (ticketId) {
-      const target = getTicketsForDate(selectedDateKey).find((t) => t.id === ticketId);
+      const target = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey).find((t) => t.id === ticketId);
       if (!target) return;
       await updateTicketStatus(ticketId, "done", { completedAtMs: Date.now() });
-      showToast(`Đã đánh dấu xong ${formatQueueNumber(target.queueNumber)}`);
+      showToast(`[${currentWarehouseCode}] Đã đánh dấu xong ${formatQueueNumber(target.queueNumber)}`);
     };
 
     window.requeueTicket = async function (ticketId) {
-      const target = getTicketsForDate(selectedDateKey).find((t) => t.id === ticketId);
+      const target = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey).find((t) => t.id === ticketId);
       if (!target) return;
       await updateTicketStatus(ticketId, "waiting");
-      showToast(`Đã đưa ${formatQueueNumber(target.queueNumber)} lại hàng chờ.`);
+      showToast(`[${currentWarehouseCode}] Đã đưa ${formatQueueNumber(target.queueNumber)} lại hàng chờ.`);
     };
 
     window.simulateQrScan = async function () {
       selectedDateKey = currentTodayKey;
       syncDatePickerUI();
-      const sameDayCount = getTicketsForDate(currentTodayKey).length;
-      const idx = sameDayCount % SAMPLE_NAMES.length;
+      const sameWhDayCount = getTicketsForWarehouseAndDate(currentWarehouseCode, currentTodayKey).length;
+      const idx = sameWhDayCount % SAMPLE_NAMES.length;
       const created = await createTicket({
+        warehouseCode: currentWarehouseCode,
         name: SAMPLE_NAMES[idx],
         phone: SAMPLE_PHONES[idx],
         parcelCodes: SAMPLE_ORDER_SETS[idx],
         submittedAtMs: Date.now()
       });
-      showToast(`Đã cấp ${formatQueueNumber(created.queueNumber)} cho ${created.name}`);
+      showToast(`[${currentWarehouseCode}] Đã cấp ${formatQueueNumber(created.queueNumber)} cho ${created.name}`);
     };
 
     window.handleMobileCheckinSubmit = async function (event) {
       if (event) event.preventDefault();
       const nameInput = document.getElementById("inputDriverName");
       const phoneInput = document.getElementById("inputDriverPhone");
+      const mobileWhSelect = document.getElementById("mobileWarehouseSelect");
       const errorEl = document.getElementById("mobileFormError");
+
+      const chosenWh = resolveWarehouseCode(mobileWhSelect ? mobileWhSelect.value : currentWarehouseCode);
+      currentWarehouseCode = chosenWh;
 
       const name = (nameInput.value || "").trim();
       const phone = (phoneInput.value || "").trim();
@@ -1566,6 +1769,7 @@
       selectedDateKey = currentTodayKey;
 
       const created = await createTicket({
+        warehouseCode: chosenWh,
         name,
         phone,
         parcelCodes: orderResult.codes,
@@ -1576,7 +1780,7 @@
       document.getElementById("mobileCheckinFormBox").classList.add("hidden");
       document.getElementById("mobileTicketResultBox").classList.remove("hidden");
       renderAll();
-      showToast(`Đã nhận số ${formatQueueNumber(created.queueNumber)} lúc ${created.timestampDisplay}`);
+      showToast(`[${chosenWh}] Đã nhận số ${formatQueueNumber(created.queueNumber)} lúc ${created.timestampDisplay}`);
     };
 
     window.resetMobileCheckinForm = function () {
@@ -1589,8 +1793,11 @@
     };
 
     window.openResetModal = function () {
-      const label = document.getElementById("resetModalDateLabel");
-      if (label) label.textContent = dateKeyToDisplayVN(selectedDateKey);
+      const meta = getWarehouseMeta(currentWarehouseCode);
+      const whLabel = document.getElementById("resetModalWarehouseLabel");
+      const dateLabel = document.getElementById("resetModalDateLabel");
+      if (whLabel) whLabel.textContent = meta.label;
+      if (dateLabel) dateLabel.textContent = dateKeyToDisplayVN(selectedDateKey);
       const modal = document.getElementById("resetModal");
       modal.classList.remove("hidden");
       modal.classList.add("flex");
@@ -1603,11 +1810,14 @@
     };
 
     window.confirmResetQueue = async function () {
+      const targetWhCode = currentWarehouseCode;
       const targetDateKey = selectedDateKey;
-      const dayTickets = getTicketsForDate(targetDateKey);
+      const dayTickets = getTicketsForWarehouseAndDate(targetWhCode, targetDateKey);
       const existingIds = dayTickets.map((t) => t.id);
 
-      allTickets = allTickets.filter((t) => getTicketDateKey(t) !== targetDateKey);
+      allTickets = allTickets.filter(
+        (t) => !(getTicketWarehouseCode(t) === targetWhCode && getTicketDateKey(t) === targetDateKey)
+      );
       if (lastSubmittedTicketId && existingIds.includes(lastSubmittedTicketId)) {
         lastSubmittedTicketId = null;
       }
@@ -1625,15 +1835,18 @@
         }
       }
 
-      showToast(`Đã reset danh sách ngày ${dateKeyToDisplayVN(targetDateKey)} về #001.`);
+      showToast(`Đã reset ${targetWhCode} ngày ${dateKeyToDisplayVN(targetDateKey)} về #001.`);
     };
 
     window.exportQueueCsv = function () {
-      const dayTickets = getTicketsForDate(selectedDateKey);
-      const headers = ["STT", "Ma_Luot", "Thoi_Gian_Submit", "Ngay", "Ten_Tai_Xe", "So_Dien_Thoai", "Ma_Don_Hang", "Trang_Thai"];
+      const meta = getWarehouseMeta(currentWarehouseCode);
+      const dayTickets = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey);
+      const headers = ["Ma_Kho", "Khu_Vuc", "STT", "Ma_Luot", "Thoi_Gian_Submit", "Ngay", "Ten_Tai_Xe", "So_Dien_Thoai", "Ma_Don_Hang", "Trang_Thai"];
       const rows = dayTickets.map((t) => {
         const codesStr = Array.isArray(t.parcelCodes) ? t.parcelCodes.join(" | ") : "";
         return [
+          meta.code,
+          `"${meta.area}"`,
           formatQueueNumber(t.queueNumber),
           t.id,
           t.timestampDisplay || formatTimeWithMs(t.timestampMs),
@@ -1649,40 +1862,34 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `hang-cho-kho-${dateKeyToDisplayVN(selectedDateKey).replace(/\//g, "-")}.csv`;
+      a.download = `hang-cho-${meta.code}-${dateKeyToDisplayVN(selectedDateKey).replace(/\//g, "-")}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast(`Đã xuất file CSV ngày ${dateKeyToDisplayVN(selectedDateKey)}.`);
+      showToast(`Đã xuất file CSV ${meta.code} ngày ${dateKeyToDisplayVN(selectedDateKey)}.`);
     };
 
-    function buildCheckinUrl(warehouseName) {
+    function buildCheckinUrl(warehouseCode) {
+      const meta = getWarehouseMeta(warehouseCode);
       const base = `${window.location.origin}${window.location.pathname}`;
       const params = new URLSearchParams();
       params.set("view", "mobile");
-      if (warehouseName && warehouseName.trim()) {
-        params.set("warehouse", warehouseName.trim());
-      }
+      params.set("wh", meta.code);
       return `${base}?${params.toString()}`;
     }
 
     window.updateQrCode = function () {
-      const whInput = document.getElementById("qrWarehouseInput");
+      const meta = getWarehouseMeta(currentWarehouseCode);
       const noteInput = document.getElementById("qrNoteInput");
       const urlInput = document.getElementById("qrTargetUrl");
       const posterWh = document.getElementById("posterWarehouseLabel");
       const posterNote = document.getElementById("posterNoteLabel");
-      const badge = document.getElementById("warehouseBadge");
-      const mobileTag = document.getElementById("mobileWarehouseTag");
 
-      const whName = (whInput?.value || "Kho 4H Long Bien").trim() || "Kho 4H Long Bien";
       const noteText = (noteInput?.value || "Tài xế ghi nhớ số thứ tự của mình, xếp hàng chờ lượt").trim();
-      const targetUrl = buildCheckinUrl(whName);
+      const targetUrl = buildCheckinUrl(meta.code);
 
       if (urlInput) urlInput.value = targetUrl;
-      if (posterWh) posterWh.textContent = whName;
+      if (posterWh) posterWh.textContent = `KHO ${meta.code} — ${meta.area.toUpperCase()}`;
       if (posterNote) posterNote.textContent = noteText;
-      if (badge) badge.textContent = whName;
-      if (mobileTag) mobileTag.textContent = whName;
 
       const container = document.getElementById("qrcodeContainer");
       if (container && window.QRCode) {
@@ -1704,11 +1911,11 @@
       if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
-        showToast("Đã copy đường dẫn check-in QR.");
+        showToast(`Đã copy đường dẫn QR cho ${currentWarehouseCode}.`);
       } catch (e) {
         urlInput.select();
         document.execCommand("copy");
-        showToast("Đã copy đường dẫn check-in QR.");
+        showToast(`Đã copy đường dẫn QR cho ${currentWarehouseCode}.`);
       }
     };
 
@@ -1775,6 +1982,7 @@
       }
 
       const { config } = getActiveFirebaseConfig();
+      const meta = getWarehouseMeta(currentWarehouseCode);
 
       try {
         const app = initializeApp(config, `app-${config.projectId}-${Date.now()}`);
@@ -1790,7 +1998,7 @@
 
         updateSyncStatusUI(
           "cloud",
-          `Đang đồng bộ trực tiếp qua Firestore (<strong>${config.projectId}</strong> • nhánh <strong>${COLLECTION_NAME}</strong>).`
+          `Đang đồng bộ trực tiếp qua Firestore (<strong>${config.projectId}</strong> • <strong>${meta.label}</strong>). Dữ liệu mỗi kho hoàn toàn độc lập.`
         );
 
         const colRef = getTicketsCollectionRef();
@@ -1802,8 +2010,10 @@
               const data = docSnap.data() || {};
               const tsMs = Number(data.timestampMs) || (data.submittedAt?.toMillis ? data.submittedAt.toMillis() : Date.now());
               const derivedDateKey = getTicketDateKey({ ...data, timestampMs: tsMs });
+              const derivedWhCode = getTicketWarehouseCode(data);
               cloudList.push({
                 id: docSnap.id,
+                warehouseCode: derivedWhCode,
                 name: data.name || "",
                 phone: data.phone || "",
                 parcelCodes: Array.isArray(data.parcelCodes) ? data.parcelCodes : [],
@@ -1839,16 +2049,14 @@
     function applyUrlQueryParams() {
       try {
         const params = new URLSearchParams(window.location.search);
-        const warehouse = params.get("warehouse");
+        const whParam = params.get("wh") || params.get("warehouse");
         const view = params.get("view");
 
-        if (warehouse && warehouse.trim()) {
-          const cleanWh = warehouse.trim();
-          document.getElementById("qrWarehouseInput").value = cleanWh;
-          document.getElementById("warehouseBadge").textContent = cleanWh;
-          document.getElementById("posterWarehouseLabel").textContent = cleanWh;
-          document.getElementById("mobileWarehouseTag").textContent = cleanWh;
+        if (whParam && whParam.trim()) {
+          currentWarehouseCode = resolveWarehouseCode(whParam);
         }
+
+        syncWarehouseUI();
 
         if (view === "mobile" || view === "qr" || view === "board") {
           switchTab(view);
@@ -1856,12 +2064,14 @@
           switchTab("board");
         }
       } catch (e) {
+        syncWarehouseUI();
         switchTab("board");
       }
     }
 
     allTickets = loadLocalTickets();
     renderOrderCodeRows([]);
+    syncWarehouseUI();
     syncDatePickerUI();
     updateClock();
     setInterval(updateClock, 1000);
