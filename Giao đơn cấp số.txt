@@ -88,7 +88,7 @@
 <body class="min-h-screen flex flex-col bg-[#EE4D2D] text-[#1E1410]">
 
   <!-- Top Navigation Header -->
-  <header class="bg-[#EE4D2D] text-white border-b border-[#FF7337] sticky top-0 z-30 shadow-sm no-print">
+  <header id="appHeader" class="bg-[#EE4D2D] text-white border-b border-[#FF7337] sticky top-0 z-30 shadow-sm no-print">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
       <div class="flex flex-wrap items-center justify-between gap-3 py-3">
         <!-- Brand & Warehouse Selector -->
@@ -99,7 +99,7 @@
           <div>
             <div class="flex items-center gap-2 flex-wrap">
               <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">HỆ THỐNG SỐ THỨ TỰ KHO</h1>
-              <div class="relative inline-flex items-center">
+              <div id="headerWarehouseSelectorWrap" class="relative inline-flex items-center">
                 <select
                   id="headerWarehouseSelect"
                   onchange="selectWarehouse(this.value, true)"
@@ -115,8 +115,11 @@
                   <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                 </svg>
               </div>
+              <span id="driverHeaderWarehouseBadge" class="hidden text-xs font-mono font-extrabold px-2.5 py-1 rounded-lg bg-white text-[#D73211] border border-[#FF7337]">
+                VNHN — Long Biên
+              </span>
             </div>
-            <p class="text-xs text-[#FFF3F0]">Dữ liệu &amp; STT tách độc lập theo từng kho • Sắp xếp Timestamp (FIFO)</p>
+            <p id="headerSubtitleText" class="text-xs text-[#FFF3F0]">Dữ liệu &amp; STT tách độc lập theo từng kho • Sắp xếp Timestamp (FIFO)</p>
           </div>
         </div>
 
@@ -133,8 +136,8 @@
         </div>
       </div>
 
-      <!-- Mode Tabs -->
-      <nav class="flex items-center gap-1.5 sm:gap-2 pt-1 pb-2.5 overflow-x-auto" aria-label="Chế độ làm việc">
+      <!-- Mode Tabs (Staff Only) -->
+      <nav id="staffNavTabs" class="flex items-center gap-1.5 sm:gap-2 pt-1 pb-2.5 overflow-x-auto" aria-label="Chế độ làm việc">
         <button id="tabBoard" onclick="switchTab('board')" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap bg-white text-[#D73211] shadow">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h18M3 10h18M3 16h12M3 22h12" />
@@ -164,7 +167,7 @@
     </div>
   </header>
 
-  <!-- Multi-Device Cloud Setup / Status Banner -->
+  <!-- Multi-Device Cloud Setup / Status Banner (Staff Only) -->
   <div id="cloudSetupBanner" class="bg-[#FFF3F0] border-b border-[#FF7337]/50 text-[#6E1605] no-print">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
       <div class="flex items-start sm:items-center gap-2.5">
@@ -218,7 +221,7 @@
               <h2 class="text-sm text-[#FFF3F0] mt-2">Nhân viên đọc số theo thứ tự Timestamp (sớm nhất trước)</h2>
             </div>
 
-            <!-- Sound Toggle -->
+            <!-- Sound Toggle (Staff Only) -->
             <button id="btnToggleSound" onclick="toggleSound()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#EE4D2D] hover:bg-[#FF5722] text-white border border-[#FF7337] transition" title="Bật/tắt âm thanh thông báo">
               <span id="soundIcon">🔔</span>
               <span id="soundLabel">Âm thanh: BẬT</span>
@@ -244,8 +247,8 @@
             </div>
           </div>
 
-          <!-- Action Buttons for Calling / Completing -->
-          <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Action Buttons for Calling / Completing (Staff Only) -->
+          <div id="staffCallControls" class="flex flex-wrap items-center gap-2.5">
             <button onclick="callNextInQueue()" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-extrabold text-sm bg-white hover:bg-[#FFF3F0] text-[#D73211] shadow-md transition active:scale-[0.99]">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M11 5l7 7-7 7M5 5l7 7-7 7" />
@@ -260,6 +263,11 @@
             <button id="btnSkipCurrent" onclick="skipActiveTicket()" disabled class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-semibold text-sm bg-[#A82006] hover:bg-[#8A1904] disabled:opacity-45 disabled:pointer-events-none text-white border border-[#FF7337]/50 transition">
               <span>Bỏ qua</span>
             </button>
+          </div>
+
+          <!-- Read-only notice for driver viewing live queue below form -->
+          <div id="driverBoardNotice" class="hidden text-xs text-[#FFF3F0] bg-[#A82006]/80 border border-[#FF7337]/60 rounded-xl px-3.5 py-2.5">
+            Chế độ <strong>Chỉ xem</strong> dành cho tài xế: theo dõi lượt đang gọi và danh sách chờ của kho. Mọi thao tác gọi/sửa/xóa do nhân viên kho thực hiện.
           </div>
         </div>
 
@@ -287,7 +295,7 @@
             </div>
           </div>
 
-          <div class="space-y-2.5 pt-2 border-t border-[#FFD6CC]">
+          <div id="staffSummaryActions" class="space-y-2.5 pt-2 border-t border-[#FFD6CC]">
             <div class="flex flex-wrap gap-2">
               <button onclick="simulateQrScan()" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-[#EE4D2D] hover:bg-[#D73211] text-white shadow-sm transition active:scale-[0.99]">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -322,14 +330,14 @@
                 Hôm nay
               </span>
             </div>
-            <p class="text-xs text-[#6E1605] mt-0.5">
+            <p id="boardListDescription" class="text-xs text-[#6E1605] mt-0.5">
               Dữ liệu tách biệt theo từng kho và tự động về <strong class="text-[#D73211]">0</strong> sau 24h. Chọn ngày bên cạnh để xem lại lịch sử các ngày đã qua.
             </p>
           </div>
 
           <!-- Date Selector + Filter Pills -->
           <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto">
-            <div class="flex items-center gap-1.5 bg-[#FFF3F0] px-2.5 py-1 rounded-xl border border-[#FF7337]/50">
+            <div id="staffDateControls" class="flex items-center gap-1.5 bg-[#FFF3F0] px-2.5 py-1 rounded-xl border border-[#FF7337]/50">
               <label for="boardDatePicker" class="text-xs font-bold text-[#A82006] whitespace-nowrap">Ngày:</label>
               <input
                 id="boardDatePicker"
@@ -398,7 +406,7 @@
           <div>
             <h2 class="text-lg font-bold text-[#1E1410]">Tạo mã QR dán tại cửa từng kho</h2>
             <p class="text-xs text-[#6E1605] mt-1">
-              Mỗi kho có một đường dẫn và mã QR độc lập. Tài xế quét mã QR tại cửa kho nào sẽ tự động nhận STT riêng của kho đó.
+              Mỗi kho có một đường dẫn và mã QR độc lập. Tài xế quét mã QR tại cửa kho nào sẽ tự động nhận STT riêng của kho đó và chỉ xem được danh sách (View-only).
             </p>
           </div>
 
@@ -504,7 +512,7 @@
     <!-- ===================================================================== -->
     <!-- VIEW 3: MOBILE CHECK-IN PAGE                                          -->
     <!-- ===================================================================== -->
-    <section id="viewMobile" class="hidden">
+    <section id="viewMobile" class="hidden space-y-5">
       <div class="max-w-md mx-auto">
         <div class="bg-white rounded-3xl border border-[#FF7337]/50 shadow-lg overflow-hidden">
           <div class="bg-gradient-to-r from-[#D73211] via-[#EE4D2D] to-[#FF5722] text-white p-5">
@@ -632,13 +640,16 @@
               <button onclick="resetMobileCheckinForm()" class="flex-1 py-2.5 px-4 rounded-xl bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#D73211] border border-[#FF7337]/50 font-bold text-sm transition">
                 Tài xế tiếp theo
               </button>
-              <button onclick="switchTab('board')" class="flex-1 py-2.5 px-4 rounded-xl bg-[#EE4D2D] hover:bg-[#D73211] text-white font-bold text-sm transition">
-                Xem màn hình kho
+              <button id="btnDriverJumpToBoard" onclick="scrollDriverToLiveBoard()" class="flex-1 py-2.5 px-4 rounded-xl bg-[#EE4D2D] hover:bg-[#D73211] text-white font-bold text-sm transition">
+                Xem danh sách chờ
               </button>
             </div>
           </div>
         </div>
       </div>
+
+      <!-- Anchor slot where the read-only queue board is mounted when driver is on mobile view -->
+      <div id="driverReadOnlyBoardSlot" class="hidden pt-2"></div>
     </section>
 
   </main>
@@ -797,7 +808,22 @@
       return "VNHN";
     }
 
-    function getInitialWarehouseCode() {
+    function detectDriverReadOnlyModeFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const view = (params.get("view") || "").toLowerCase();
+        const role = (params.get("role") || params.get("mode") || "").toLowerCase();
+        if (role === "staff" || role === "admin") return false;
+        if (view === "mobile" || role === "driver" || role === "readonly" || role === "view") {
+          return true;
+        }
+      } catch (e) {
+        // Ignore URL error
+      }
+      return false;
+    }
+
+    function getInitialWarehouseCode(isDriverMode) {
       try {
         const params = new URLSearchParams(window.location.search);
         const fromUrl = params.get("wh") || params.get("warehouse");
@@ -807,13 +833,15 @@
       } catch (e) {
         // Ignore URL parsing error
       }
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY_SELECTED_WAREHOUSE);
-        if (saved && WAREHOUSES[saved]) {
-          return saved;
+      if (!isDriverMode) {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY_SELECTED_WAREHOUSE);
+          if (saved && WAREHOUSES[saved]) {
+            return saved;
+          }
+        } catch (e) {
+          // Ignore storage error
         }
-      } catch (e) {
-        // Ignore storage error
       }
       return "VNHN";
     }
@@ -844,8 +872,9 @@
       return getLocalDateKey(ts);
     }
 
+    const isDriverViewOnly = detectDriverReadOnlyModeFromUrl();
     let allTickets = [];
-    let currentWarehouseCode = getInitialWarehouseCode();
+    let currentWarehouseCode = getInitialWarehouseCode(isDriverViewOnly);
     let currentTodayKey = getLocalDateKey(Date.now());
     let selectedDateKey = currentTodayKey;
     let activeFilter = "all";
@@ -856,9 +885,92 @@
     let db = null;
     let unsubscribeTickets = null;
 
+    function applyDriverReadOnlyLayout() {
+      const headerSelectorWrap = document.getElementById("headerWarehouseSelectorWrap");
+      const driverHeaderBadge = document.getElementById("driverHeaderWarehouseBadge");
+      const headerSubtitle = document.getElementById("headerSubtitleText");
+      const staffNavTabs = document.getElementById("staffNavTabs");
+      const cloudBanner = document.getElementById("cloudSetupBanner");
+      const btnToggleSound = document.getElementById("btnToggleSound");
+      const staffCallControls = document.getElementById("staffCallControls");
+      const driverBoardNotice = document.getElementById("driverBoardNotice");
+      const staffSummaryActions = document.getElementById("staffSummaryActions");
+      const staffDateControls = document.getElementById("staffDateControls");
+      const boardListDescription = document.getElementById("boardListDescription");
+      const mobileWarehouseSelect = document.getElementById("mobileWarehouseSelect");
+      const btnDriverJumpToBoard = document.getElementById("btnDriverJumpToBoard");
+
+      if (isDriverViewOnly) {
+        if (headerSelectorWrap) headerSelectorWrap.classList.add("hidden");
+        if (driverHeaderBadge) driverHeaderBadge.classList.remove("hidden");
+        if (headerSubtitle) headerSubtitle.textContent = "Chế độ tài xế • Chỉ xem danh sách chờ theo Timestamp (FIFO)";
+        if (staffNavTabs) staffNavTabs.classList.add("hidden");
+        if (cloudBanner) cloudBanner.classList.add("hidden");
+        if (btnToggleSound) btnToggleSound.classList.add("hidden");
+        if (staffCallControls) staffCallControls.classList.add("hidden");
+        if (driverBoardNotice) driverBoardNotice.classList.remove("hidden");
+        if (staffSummaryActions) staffSummaryActions.classList.add("hidden");
+        if (staffDateControls) staffDateControls.classList.add("hidden");
+        if (boardListDescription) {
+          boardListDescription.textContent = "Danh sách chỉ xem (View-only) của kho hôm nay. Tài xế theo dõi STT và trạng thái gọi số.";
+        }
+        if (mobileWarehouseSelect) {
+          mobileWarehouseSelect.disabled = true;
+          mobileWarehouseSelect.classList.add("opacity-90", "cursor-not-allowed");
+        }
+        if (btnDriverJumpToBoard) {
+          btnDriverJumpToBoard.textContent = "Xem danh sách (Chỉ xem)";
+        }
+      } else {
+        if (headerSelectorWrap) headerSelectorWrap.classList.remove("hidden");
+        if (driverHeaderBadge) driverHeaderBadge.classList.add("hidden");
+        if (staffNavTabs) staffNavTabs.classList.remove("hidden");
+        if (btnToggleSound) btnToggleSound.classList.remove("hidden");
+        if (staffCallControls) staffCallControls.classList.remove("hidden");
+        if (driverBoardNotice) driverBoardNotice.classList.add("hidden");
+        if (staffSummaryActions) staffSummaryActions.classList.remove("hidden");
+        if (staffDateControls) staffDateControls.classList.remove("hidden");
+        if (mobileWarehouseSelect) {
+          mobileWarehouseSelect.disabled = false;
+          mobileWarehouseSelect.classList.remove("opacity-90", "cursor-not-allowed");
+        }
+      }
+    }
+
+    function mountBoardForRole() {
+      const viewBoard = document.getElementById("viewBoard");
+      const driverSlot = document.getElementById("driverReadOnlyBoardSlot");
+      const mainContainer = document.querySelector("main");
+
+      if (!viewBoard || !driverSlot || !mainContainer) return;
+
+      if (isDriverViewOnly) {
+        if (viewBoard.parentElement !== driverSlot) {
+          driverSlot.appendChild(viewBoard);
+        }
+        viewBoard.classList.remove("hidden");
+        driverSlot.classList.remove("hidden");
+      } else {
+        if (viewBoard.parentElement !== mainContainer) {
+          mainContainer.prepend(viewBoard);
+        }
+        driverSlot.classList.add("hidden");
+      }
+    }
+
+    window.scrollDriverToLiveBoard = function () {
+      const driverSlot = document.getElementById("driverReadOnlyBoardSlot");
+      if (driverSlot && !driverSlot.classList.contains("hidden")) {
+        driverSlot.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        switchTab("board");
+      }
+    };
+
     function syncWarehouseUI() {
       const meta = getWarehouseMeta(currentWarehouseCode);
       const headerSelect = document.getElementById("headerWarehouseSelect");
+      const driverHeaderBadge = document.getElementById("driverHeaderWarehouseBadge");
       const qrSelect = document.getElementById("qrWarehouseSelect");
       const mobileSelect = document.getElementById("mobileWarehouseSelect");
       const activePill = document.getElementById("activeWarehousePill");
@@ -866,6 +978,7 @@
       const mobileTag = document.getElementById("mobileWarehouseTag");
 
       if (headerSelect && headerSelect.value !== meta.code) headerSelect.value = meta.code;
+      if (driverHeaderBadge) driverHeaderBadge.textContent = meta.label;
       if (qrSelect && qrSelect.value !== meta.code) qrSelect.value = meta.code;
       if (mobileSelect && mobileSelect.value !== meta.code) mobileSelect.value = meta.code;
       if (activePill) activePill.textContent = meta.label;
@@ -881,6 +994,9 @@
     }
 
     window.selectWarehouse = function (newCode, persistPreference = true) {
+      if (isDriverViewOnly) {
+        return;
+      }
       const resolved = resolveWarehouseCode(newCode);
       currentWarehouseCode = resolved;
       if (persistPreference) {
@@ -1147,7 +1263,7 @@
     }
 
     async function playCallChime() {
-      if (!soundEnabled) return;
+      if (!soundEnabled || isDriverViewOnly) return;
       try {
         if (window.Tone) {
           await Tone.start();
@@ -1206,18 +1322,19 @@
     }
 
     function syncDatePickerUI() {
+      const effectiveDateKey = isDriverViewOnly ? currentTodayKey : selectedDateKey;
       const picker = document.getElementById("boardDatePicker");
       const badge = document.getElementById("viewingDateBadge");
       const btnToday = document.getElementById("btnTodayDate");
       const summaryHeading = document.getElementById("summaryHeading");
       const meta = getWarehouseMeta(currentWarehouseCode);
 
-      if (picker && picker.value !== selectedDateKey) {
-        picker.value = selectedDateKey;
+      if (picker && picker.value !== effectiveDateKey) {
+        picker.value = effectiveDateKey;
       }
 
-      const isToday = selectedDateKey === currentTodayKey;
-      const displayVN = dateKeyToDisplayVN(selectedDateKey);
+      const isToday = effectiveDateKey === currentTodayKey;
+      const displayVN = dateKeyToDisplayVN(effectiveDateKey);
 
       if (badge) {
         badge.textContent = isToday ? `Hôm nay (${displayVN})` : `Lịch sử: ${displayVN}`;
@@ -1238,6 +1355,7 @@
     }
 
     window.handleBoardDateChange = function (newDateKey) {
+      if (isDriverViewOnly) return;
       if (!newDateKey) {
         selectedDateKey = currentTodayKey;
       } else {
@@ -1337,7 +1455,7 @@
       const banner = document.getElementById("cloudSetupBanner");
       const bannerIcon = document.getElementById("cloudBannerIcon");
       const bannerText = document.getElementById("cloudBannerText");
-      const dismissed = localStorage.getItem(STORAGE_KEY_BANNER_DISMISSED) === "1";
+      const dismissed = isDriverViewOnly || localStorage.getItem(STORAGE_KEY_BANNER_DISMISSED) === "1";
       const meta = getWarehouseMeta(currentWarehouseCode);
 
       if (mode === "cloud") {
@@ -1367,8 +1485,9 @@
       syncWarehouseUI();
       syncDatePickerUI();
 
+      const viewDateKey = isDriverViewOnly ? currentTodayKey : selectedDateKey;
       const meta = getWarehouseMeta(currentWarehouseCode);
-      const dayTickets = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey);
+      const dayTickets = getTicketsForWarehouseAndDate(currentWarehouseCode, viewDateKey);
       const waitingTickets = dayTickets.filter((t) => t.status === "waiting");
       const servingTicket = dayTickets.find((t) => t.status === "serving") || null;
       const doneTickets = dayTickets.filter((t) => t.status === "done");
@@ -1430,22 +1549,25 @@
       if (filteredList.length === 0) {
         tbody.innerHTML = "";
         emptyState.classList.remove("hidden");
-        const isToday = selectedDateKey === currentTodayKey;
+        const isToday = viewDateKey === currentTodayKey;
         if (emptyTitle) {
           emptyTitle.textContent = isToday
             ? `Chưa có lượt quét nào hôm nay tại ${meta.label}`
-            : `Không có dữ liệu check-in ngày ${dateKeyToDisplayVN(selectedDateKey)} tại ${meta.label}`;
+            : `Không có dữ liệu check-in ngày ${dateKeyToDisplayVN(viewDateKey)} tại ${meta.label}`;
         }
         if (emptySubtitle) {
-          emptySubtitle.textContent = isToday
-            ? "Mỗi kho có hàng chờ độc lập và tự làm mới mỗi ngày. Tài xế quét QR của kho này sẽ bắt đầu từ #001."
-            : "Bạn có thể chọn ngày khác ở ô Ngày phía trên hoặc bấm nút Hôm nay để quay lại danh sách hiện tại.";
+          emptySubtitle.textContent = isDriverViewOnly
+            ? `Kho ${meta.label} chưa có lượt check-in nào hôm nay. Bạn có thể lấy STT ở biểu mẫu phía trên.`
+            : (isToday
+              ? "Mỗi kho có hàng chờ độc lập và tự làm mới mỗi ngày. Tài xế quét QR của kho này sẽ bắt đầu từ #001."
+              : "Bạn có thể chọn ngày khác ở ô Ngày phía trên hoặc bấm nút Hôm nay để quay lại danh sách hiện tại.");
         }
       } else {
         emptyState.classList.add("hidden");
         tbody.innerHTML = filteredList.map((t) => {
           const isServing = t.status === "serving";
           const isDone = t.status === "done";
+          const isOwnTicket = Boolean(lastSubmittedTicketId && t.id === lastSubmittedTicketId);
           const codes = Array.isArray(t.parcelCodes) ? t.parcelCodes : [];
 
           let statusBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#FFF3F0] text-[#EE4D2D] border border-[#FF7337]/50">Đang chờ</span>`;
@@ -1460,16 +1582,28 @@
                <div class="text-[11px] text-[#6E1605]">${codes.length} mã đơn</div>`
             : `<span class="text-xs text-[#6E1605]">—</span>`;
 
-          const actionButtons = isDone
-            ? `<button onclick="requeueTicket('${escapeHtml(t.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#D73211] transition">Đưa lại hàng chờ</button>`
-            : `<div class="inline-flex items-center justify-end gap-1.5">
+          let actionButtons = "";
+          if (isDriverViewOnly) {
+            actionButtons = `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#FFF3F0] text-[#6E1605] border border-[#FF7337]/30 select-none">Chỉ xem</span>`;
+          } else if (isDone) {
+            actionButtons = `<button onclick="requeueTicket('${escapeHtml(t.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#D73211] transition">Đưa lại hàng chờ</button>`;
+          } else {
+            actionButtons = `<div class="inline-flex items-center justify-end gap-1.5">
                 <button onclick="callSpecificTicket('${escapeHtml(t.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#EE4D2D] hover:bg-[#D73211] text-white transition">Gọi</button>
                 <button onclick="markTicketDone('${escapeHtml(t.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#FFF3F0] hover:bg-[#FFD6CC] text-[#6E1605] transition">Xong</button>
               </div>`;
+          }
+
+          const rowHighlightClass = isOwnTicket
+            ? "bg-[#FFF3F0] ring-1 ring-inset ring-[#EE4D2D]/50"
+            : (isServing ? "bg-[#FFF3F0]/90" : "hover:bg-[#FFF3F0]/40");
 
           return `
-            <tr class="${isServing ? "bg-[#FFF3F0]/90" : "hover:bg-[#FFF3F0]/40"} transition">
-              <td class="py-3 px-4 font-mono font-extrabold text-[#D73211] tabular-nums">${formatQueueNumber(t.queueNumber)}</td>
+            <tr class="${rowHighlightClass} transition">
+              <td class="py-3 px-4 font-mono font-extrabold text-[#D73211] tabular-nums">
+                <span>${formatQueueNumber(t.queueNumber)}</span>
+                ${isOwnTicket ? `<span class="ml-1.5 inline-block text-[10px] font-sans font-bold px-1.5 py-0.5 rounded bg-[#EE4D2D] text-white">Của bạn</span>` : ""}
+              </td>
               <td class="py-3 px-4 font-mono text-xs text-[#1E1410] tabular-nums">
                 <div>${escapeHtml(t.timestampDisplay || formatTimeWithMs(t.timestampMs))}</div>
                 <div class="text-[11px] text-[#6E1605]">${escapeHtml(t.dateDisplay || formatDateVN(t.timestampMs))}</div>
@@ -1546,6 +1680,7 @@
     }
 
     async function updateTicketStatus(ticketId, newStatus, extraFields = {}) {
+      if (isDriverViewOnly) return;
       const target = allTickets.find((t) => t.id === ticketId);
       if (!target) return;
 
@@ -1608,6 +1743,14 @@
     }
 
     window.switchTab = function (tabName) {
+      if (isDriverViewOnly) {
+        document.getElementById("viewMobile").classList.remove("hidden");
+        document.getElementById("viewQr").classList.add("hidden");
+        mountBoardForRole();
+        applySavedDriverProfileToForm();
+        return;
+      }
+
       const tabs = {
         board: { btn: "tabBoard", view: "viewBoard" },
         qr: { btn: "tabQr", view: "viewQr" },
@@ -1652,6 +1795,7 @@
     };
 
     window.toggleSound = function () {
+      if (isDriverViewOnly) return;
       soundEnabled = !soundEnabled;
       document.getElementById("soundIcon").textContent = soundEnabled ? "🔔" : "🔕";
       document.getElementById("soundLabel").textContent = soundEnabled ? "Âm thanh: BẬT" : "Âm thanh: TẮT";
@@ -1659,6 +1803,7 @@
     };
 
     window.callNextInQueue = async function () {
+      if (isDriverViewOnly) return;
       const dayTickets = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey);
       const currentServing = dayTickets.find((t) => t.status === "serving");
       if (currentServing) {
@@ -1675,6 +1820,7 @@
     };
 
     window.callSpecificTicket = async function (ticketId) {
+      if (isDriverViewOnly) return;
       const dayTickets = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey);
       const currentServing = dayTickets.find((t) => t.status === "serving" && t.id !== ticketId);
       if (currentServing) {
@@ -1688,6 +1834,7 @@
     };
 
     window.completeActiveTicket = async function () {
+      if (isDriverViewOnly) return;
       const dayTickets = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey);
       const serving = dayTickets.find((t) => t.status === "serving");
       if (!serving) return;
@@ -1696,6 +1843,7 @@
     };
 
     window.skipActiveTicket = async function () {
+      if (isDriverViewOnly) return;
       const dayTickets = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey);
       const serving = dayTickets.find((t) => t.status === "serving");
       if (!serving) return;
@@ -1704,6 +1852,7 @@
     };
 
     window.markTicketDone = async function (ticketId) {
+      if (isDriverViewOnly) return;
       const target = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey).find((t) => t.id === ticketId);
       if (!target) return;
       await updateTicketStatus(ticketId, "done", { completedAtMs: Date.now() });
@@ -1711,6 +1860,7 @@
     };
 
     window.requeueTicket = async function (ticketId) {
+      if (isDriverViewOnly) return;
       const target = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey).find((t) => t.id === ticketId);
       if (!target) return;
       await updateTicketStatus(ticketId, "waiting");
@@ -1718,6 +1868,7 @@
     };
 
     window.simulateQrScan = async function () {
+      if (isDriverViewOnly) return;
       selectedDateKey = currentTodayKey;
       syncDatePickerUI();
       const sameWhDayCount = getTicketsForWarehouseAndDate(currentWarehouseCode, currentTodayKey).length;
@@ -1739,7 +1890,9 @@
       const mobileWhSelect = document.getElementById("mobileWarehouseSelect");
       const errorEl = document.getElementById("mobileFormError");
 
-      const chosenWh = resolveWarehouseCode(mobileWhSelect ? mobileWhSelect.value : currentWarehouseCode);
+      const chosenWh = isDriverViewOnly
+        ? currentWarehouseCode
+        : resolveWarehouseCode(mobileWhSelect ? mobileWhSelect.value : currentWarehouseCode);
       currentWarehouseCode = chosenWh;
 
       const name = (nameInput.value || "").trim();
@@ -1790,9 +1943,11 @@
       document.getElementById("mobileTicketResultBox").classList.add("hidden");
       document.getElementById("mobileCheckinFormBox").classList.remove("hidden");
       applySavedDriverProfileToForm();
+      renderAll();
     };
 
     window.openResetModal = function () {
+      if (isDriverViewOnly) return;
       const meta = getWarehouseMeta(currentWarehouseCode);
       const whLabel = document.getElementById("resetModalWarehouseLabel");
       const dateLabel = document.getElementById("resetModalDateLabel");
@@ -1810,6 +1965,7 @@
     };
 
     window.confirmResetQueue = async function () {
+      if (isDriverViewOnly) return;
       const targetWhCode = currentWarehouseCode;
       const targetDateKey = selectedDateKey;
       const dayTickets = getTicketsForWarehouseAndDate(targetWhCode, targetDateKey);
@@ -1839,6 +1995,7 @@
     };
 
     window.exportQueueCsv = function () {
+      if (isDriverViewOnly) return;
       const meta = getWarehouseMeta(currentWarehouseCode);
       const dayTickets = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey);
       const headers = ["Ma_Kho", "Khu_Vuc", "STT", "Ma_Luot", "Thoi_Gian_Submit", "Ngay", "Ten_Tai_Xe", "So_Dien_Thoai", "Ma_Don_Hang", "Trang_Thai"];
@@ -1873,6 +2030,7 @@
       const base = `${window.location.origin}${window.location.pathname}`;
       const params = new URLSearchParams();
       params.set("view", "mobile");
+      params.set("role", "driver");
       params.set("wh", meta.code);
       return `${base}?${params.toString()}`;
     }
@@ -1925,6 +2083,7 @@
     };
 
     window.openCloudConfigModal = function () {
+      if (isDriverViewOnly) return;
       const { config } = getActiveFirebaseConfig();
       const textarea = document.getElementById("firebaseConfigJsonInput");
       const errEl = document.getElementById("cloudConfigError");
@@ -2057,20 +2216,25 @@
         }
 
         syncWarehouseUI();
+        applyDriverReadOnlyLayout();
 
-        if (view === "mobile" || view === "qr" || view === "board") {
+        if (isDriverViewOnly) {
+          switchTab("mobile");
+        } else if (view === "mobile" || view === "qr" || view === "board") {
           switchTab(view);
         } else {
           switchTab("board");
         }
       } catch (e) {
         syncWarehouseUI();
-        switchTab("board");
+        applyDriverReadOnlyLayout();
+        switchTab(isDriverViewOnly ? "mobile" : "board");
       }
     }
 
     allTickets = loadLocalTickets();
     renderOrderCodeRows([]);
+    applyDriverReadOnlyLayout();
     syncWarehouseUI();
     syncDatePickerUI();
     updateClock();
