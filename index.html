@@ -1,3 +1,6 @@
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -157,6 +160,13 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
           </svg>
           <span>Giao diện quét điện thoại (Test)</span>
+        </button>
+
+        <button id="tabDashboard" onclick="switchTab('dashboard')" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap bg-[#D73211] text-white hover:bg-[#FF5722] border border-[#FF7337]/60">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h8v8H3V3zm10 0h8v5h-8V3zm0 7h8v11h-8V10zM3 13h8v8H3v-8z" />
+          </svg>
+          <span>Dashboard bàn giao</span>
         </button>
 
         <button id="btnOpenCloudModal" onclick="openCloudConfigModal()" class="ml-auto flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#D73211] hover:bg-[#FF5722] text-white border border-[#FF7337] transition whitespace-nowrap">
@@ -649,6 +659,70 @@
 
       <!-- Anchor slot where the read-only queue board is mounted when driver is on mobile view -->
       <div id="driverReadOnlyBoardSlot" class="hidden pt-2"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 4: RIDER HANDOVER DASHBOARD                                      -->
+    <!-- ===================================================================== -->
+    <section id="viewDashboard" class="hidden space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-white">Dashboard đối soát bàn giao</h2>
+          <p class="text-xs sm:text-sm text-[#FFF3F0] mt-1">Gom đơn theo từng lượt tài xế • Chỉ hoàn tất khi 100% đơn đạt Confirmed + Outbound.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-white text-xs font-semibold text-[#6E1605] border border-[#FF7337]">
+            <input id="dashboardShowHidden" type="checkbox" onchange="renderHandoverDashboard()" class="accent-[#EE4D2D]" />
+            Hiển thị lượt đã tự ẩn
+          </label>
+          <button onclick="exportHandoverDashboardCsv()" class="px-3.5 py-2 rounded-xl bg-white text-[#D73211] text-xs font-bold border border-[#FF7337] hover:bg-[#FFF3F0]">Xuất Excel/CSV</button>
+          <button onclick="renderHandoverDashboard()" class="px-3.5 py-2 rounded-xl bg-[#D73211] text-white text-xs font-bold border border-[#FF7337] hover:bg-[#A82006]">↻ Làm mới</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 xl:grid-cols-5 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-[#FF7337]/50 shadow-sm"><div class="text-xs font-semibold text-[#6E1605]">Tổng lượt tài xế</div><div id="hdStatRiders" class="font-mono text-3xl font-extrabold text-[#1E1410] mt-1">0</div></div>
+        <div class="bg-white rounded-2xl p-4 border border-[#FF7337]/50 shadow-sm"><div class="text-xs font-semibold text-[#6E1605]">Tổng đơn bàn giao</div><div id="hdStatOrders" class="font-mono text-3xl font-extrabold text-[#1E1410] mt-1">0</div></div>
+        <div class="bg-[#EAF8EF] rounded-2xl p-4 border border-[#86D6A0] shadow-sm"><div class="text-xs font-semibold text-[#166534]">Đã hoàn tất</div><div id="hdStatDone" class="font-mono text-3xl font-extrabold text-[#15803D] mt-1">0</div></div>
+        <div class="bg-[#FFF3E7] rounded-2xl p-4 border border-[#FDBA74] shadow-sm"><div class="text-xs font-semibold text-[#9A3412]">Đang chờ xác nhận</div><div id="hdStatPending" class="font-mono text-3xl font-extrabold text-[#C2410C] mt-1">0</div></div>
+        <div class="bg-[#FEECEC] rounded-2xl p-4 border border-[#FCA5A5] shadow-sm"><div class="text-xs font-semibold text-[#991B1B]">Lỗi / Cần kiểm tra</div><div id="hdStatError" class="font-mono text-3xl font-extrabold text-[#B91C1C] mt-1">0</div></div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div class="xl:col-span-8 bg-white rounded-2xl border border-[#FF7337]/50 shadow-md overflow-hidden">
+          <div class="bg-[#D73211] text-white px-4 py-3 flex items-center justify-between gap-2">
+            <h3 class="font-bold">Danh sách tài xế & trạng thái bàn giao</h3>
+            <span id="hdWarehouseLabel" class="text-xs font-mono bg-[#A82006] px-2.5 py-1 rounded-lg">VNHN — Long Biên</span>
+          </div>
+          <div class="p-3 sm:p-4 space-y-3" id="handoverBatchList">
+            <div class="text-center text-sm text-[#6E1605] py-8">Chưa có lượt tài xế.</div>
+          </div>
+        </div>
+
+        <div class="xl:col-span-4 bg-white rounded-2xl border border-[#FF7337]/50 shadow-md overflow-hidden">
+          <div class="bg-[#D73211] text-white px-4 py-3"><h3 class="font-bold">Quy tắc kiểm soát ra kho</h3></div>
+          <div class="p-4 space-y-3 text-sm">
+            <div class="p-3 rounded-xl bg-[#FFF3F0] border border-[#FFD6CC]"><div class="font-bold text-[#A82006]">Điều kiện hoàn tất từng tài xế</div><p class="text-xs text-[#6E1605] mt-1">Tất cả đơn trong lượt phải có Handover Status = Confirmed và WMS Status = Outbound.</p></div>
+            <div class="p-3 rounded-xl bg-[#EAF8EF] border border-[#86D6A0]"><div class="font-bold text-[#166534]">Đủ điều kiện</div><p class="text-xs text-[#166534] mt-1">Ví dụ: 4/4 đơn Confirmed + Outbound → Được phép mang hàng ra khỏi kho.</p></div>
+            <div class="p-3 rounded-xl bg-[#FFF3E7] border border-[#FDBA74]"><div class="font-bold text-[#9A3412]">Chưa đủ điều kiện</div><p class="text-xs text-[#9A3412] mt-1">Ví dụ: 2/4 hoặc 3/4 → Giữ lượt trên dashboard, không cho rời kho.</p></div>
+            <div class="p-3 rounded-xl bg-[#F3F4F6] border border-[#D1D5DB]"><div class="font-bold text-[#374151]">Tự ẩn sau 2 phút</div><p class="text-xs text-[#4B5563] mt-1">Lượt đã hoàn tất tự ẩn khỏi danh sách đang xử lý sau 120 giây. Dữ liệu gốc không bị xóa; bật “Hiển thị lượt đã tự ẩn” để xem lại.</p></div>
+            <p class="text-[11px] text-[#6E1605]">Lưu ý: Dashboard đọc trạng thái từ trường dữ liệu của từng đơn trong Firestore. Code hiện tại chưa kết nối API WMS/Shopee Rider; trạng thái sẽ chỉ tự cập nhật khi có tích hợp backend ghi các trường này.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-[#FF7337]/50 shadow-md overflow-hidden">
+        <div class="px-4 py-3 border-b border-[#FFD6CC] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div><h3 class="font-bold text-[#1E1410]">Chi tiết các đơn bàn giao</h3><p class="text-xs text-[#6E1605]">Thông tin đơn được gom theo lượt tài xế; mở từng lượt ở phía trên để xem nhanh.</p></div>
+          <div class="text-xs font-mono text-[#A82006]" id="hdLastRefresh">Cập nhật: --:--:--</div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[900px]">
+            <thead><tr class="bg-[#FFF3F0] text-[11px] uppercase tracking-wider text-[#A82006]"><th class="py-3 px-3">Tài xế</th><th class="py-3 px-3">Short Code</th><th class="py-3 px-3">Shopee Order SN</th><th class="py-3 px-3">SLS Tracking No.</th><th class="py-3 px-3">Handover Status</th><th class="py-3 px-3">WMS Status</th><th class="py-3 px-3">Thời gian cập nhật</th></tr></thead>
+            <tbody id="handoverOrderTableBody" class="divide-y divide-[#FFD6CC]/70 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
   </main>
@@ -1632,6 +1706,207 @@
       }
     }
 
+    // ---------------------------------------------------------------------
+    // HANDOVER DASHBOARD
+    // Firestore schema expected per ticket:
+    // orderHandover: { "1-N": { handoverStatus: "Confirmed", wmsStatus: "Outbound",
+    //   orderSn: "...", trackingNo: "...", updatedAtMs: 123, confirmedAtMs: 123 } }
+    // ---------------------------------------------------------------------
+    function getHandoverOrderState(ticket, code) {
+      const source = ticket?.orderHandover || ticket?.handoverByCode || {};
+      const value = source[code] || source[String(code).toUpperCase()] || {};
+      return {
+        handoverStatus: String(value.handoverStatus || value.handover_status || "Pending"),
+        wmsStatus: String(value.wmsStatus || value.wms_status || "Pending"),
+        orderSn: String(value.orderSn || value.shopeeOrderSn || value.orderSN || ""),
+        trackingNo: String(value.trackingNo || value.slsTrackingNo || value.trackingNumber || ""),
+        updatedAtMs: Number(value.updatedAtMs || value.updated_at_ms || 0) || null,
+        confirmedAtMs: Number(value.confirmedAtMs || value.confirmed_at_ms || 0) || null,
+        errorMessage: String(value.errorMessage || value.error || "")
+      };
+    }
+
+    function isHandoverOrderComplete(state) {
+      return state.handoverStatus.trim().toLowerCase() === "confirmed" &&
+             state.wmsStatus.trim().toLowerCase() === "outbound";
+    }
+
+    function isHandoverOrderError(state) {
+      const bad = ["failed", "error", "rejected", "cancelled", "canceled", "exception"];
+      return bad.includes(state.handoverStatus.trim().toLowerCase()) ||
+             bad.includes(state.wmsStatus.trim().toLowerCase());
+    }
+
+    function getHandoverBatchSummary(ticket) {
+      const codes = sortParcelCodesAscending(ticket.parcelCodes || []);
+      const states = codes.map(code => ({ code, ...getHandoverOrderState(ticket, code) }));
+      const completed = states.filter(item => isHandoverOrderComplete(item)).length;
+      const errors = states.filter(item => isHandoverOrderError(item)).length;
+      const total = codes.length;
+      const allComplete = total > 0 && completed === total;
+      const completedAtCandidates = states
+        .filter(item => isHandoverOrderComplete(item))
+        .map(item => item.confirmedAtMs || item.updatedAtMs)
+        .filter(Boolean);
+      const completedAtMs = Number(ticket.handoverCompletedAtMs || ticket.handover_completed_at_ms || 0) ||
+        (allComplete && completedAtCandidates.length ? Math.max(...completedAtCandidates) : null);
+      const lastUpdatedAtMs = states.map(item => item.updatedAtMs || item.confirmedAtMs).filter(Boolean).sort((a,b)=>b-a)[0] || null;
+      return { codes, states, completed, errors, total, allComplete, completedAtMs, lastUpdatedAtMs };
+    }
+
+    function getHandoverStatusLabel(summary) {
+      if (summary.total > 0 && summary.allComplete) return "Đã bàn giao";
+      if (summary.errors > 0) return "Lỗi / Cần kiểm tra";
+      if (summary.completed > 0) return "Đang đồng bộ";
+      return "Đang chờ";
+    }
+
+    function getHandoverBatchId(ticket) {
+      if (ticket.handoverBatchId) return ticket.handoverBatchId;
+      const slug = String(ticket.name || "tai_xe").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      return `${getTicketWarehouseCode(ticket)}_${slug}_${Number(ticket.timestampMs) || 0}`;
+    }
+
+    function formatHandoverDateTime(ms) {
+      if (!ms) return "Chưa xác nhận";
+      const d = new Date(ms);
+      return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}:${String(d.getSeconds()).padStart(2,"0")} ${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;
+    }
+
+    function renderHandoverDashboard() {
+      const listEl = document.getElementById("handoverBatchList");
+      const tableBody = document.getElementById("handoverOrderTableBody");
+      if (!listEl || !tableBody) return;
+
+      const viewDateKey = isDriverViewOnly ? currentTodayKey : selectedDateKey;
+      const meta = getWarehouseMeta(currentWarehouseCode);
+      const tickets = getTicketsForWarehouseAndDate(currentWarehouseCode, viewDateKey);
+      const rows = tickets.map(ticket => ({ ticket, summary: getHandoverBatchSummary(ticket) }));
+      const now = Date.now();
+      const showHidden = Boolean(document.getElementById("dashboardShowHidden")?.checked);
+      const visibleRows = rows.filter(({ summary }) => {
+        if (showHidden || !summary.allComplete || !summary.completedAtMs) return true;
+        return now - summary.completedAtMs < 120000;
+      });
+
+      const totals = rows.reduce((acc, row) => {
+        acc.riders += 1;
+        acc.orders += row.summary.total;
+        acc.completed += row.summary.completed;
+        acc.errors += row.summary.errors;
+        if (row.summary.allComplete) acc.doneBatches += 1;
+        return acc;
+      }, { riders: 0, orders: 0, completed: 0, errors: 0, doneBatches: 0 });
+      const pendingOrders = Math.max(0, totals.orders - totals.completed - totals.errors);
+
+      document.getElementById("hdStatRiders").textContent = String(totals.riders);
+      document.getElementById("hdStatOrders").textContent = String(totals.orders);
+      document.getElementById("hdStatDone").textContent = `${totals.doneBatches} lượt / ${totals.completed} đơn`;
+      document.getElementById("hdStatPending").textContent = String(pendingOrders);
+      document.getElementById("hdStatError").textContent = String(totals.errors);
+      document.getElementById("hdWarehouseLabel").textContent = meta.label;
+      document.getElementById("hdLastRefresh").textContent = `Cập nhật: ${formatTimeWithMs(now).slice(0,8)}`;
+
+      if (!visibleRows.length) {
+        listEl.innerHTML = `<div class="text-center text-sm text-[#6E1605] py-8">Không có lượt bàn giao đang hiển thị. Các lượt hoàn tất quá 2 phút đã được ẩn khỏi danh sách.</div>`;
+      } else {
+        listEl.innerHTML = visibleRows.map(({ ticket, summary }) => {
+          const batchId = getHandoverBatchId(ticket);
+          const idSafe = escapeHtml(ticket.id);
+          const total = summary.total;
+          const progress = total ? Math.round(summary.completed / total * 100) : 0;
+          const label = getHandoverStatusLabel(summary);
+          const isReady = summary.allComplete;
+          const isError = summary.errors > 0;
+          const badgeClass = isReady ? "bg-[#DCFCE7] text-[#166534] border-[#86D6A0]" : isError ? "bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]" : "bg-[#FFF3E7] text-[#9A3412] border-[#FDBA74]";
+          const progressClass = isReady ? "bg-[#16A34A]" : isError ? "bg-[#DC2626]" : "bg-[#F97316]";
+          const summaryText = isReady ? "Toàn bộ đơn đã Confirmed + Outbound" : `${summary.completed} đơn Confirmed + Outbound · ${Math.max(0,total-summary.completed-summary.errors)} đơn đang chờ${summary.errors ? ` · ${summary.errors} đơn lỗi` : ""}`;
+          const handoverTime = summary.completedAtMs ? formatHandoverDateTime(summary.completedAtMs) : (summary.lastUpdatedAtMs ? formatHandoverDateTime(summary.lastUpdatedAtMs) : "Chưa hoàn tất");
+          const orderRows = summary.states.map((state, idx) => {
+            const complete = isHandoverOrderComplete(state);
+            const error = isHandoverOrderError(state);
+            const hsClass = state.handoverStatus.toLowerCase() === "confirmed" ? "text-[#15803D]" : error ? "text-[#B91C1C]" : "text-[#9A3412]";
+            const wmsClass = state.wmsStatus.toLowerCase() === "outbound" ? "text-[#15803D]" : error ? "text-[#B91C1C]" : "text-[#6B7280]";
+            return `<tr class="border-t border-[#FFD6CC]/70">
+              <td class="px-3 py-2 text-xs text-[#6E1605]">${idx+1}</td>
+              <td class="px-3 py-2 font-mono text-xs font-bold">${escapeHtml(state.code)}</td>
+              <td class="px-3 py-2 font-mono text-xs">${escapeHtml(state.orderSn || "—")}</td>
+              <td class="px-3 py-2 font-mono text-xs">${escapeHtml(state.trackingNo || "—")}</td>
+              <td class="px-3 py-2 text-xs font-semibold ${hsClass}">${escapeHtml(state.handoverStatus)}</td>
+              <td class="px-3 py-2 text-xs font-semibold ${wmsClass}">${escapeHtml(state.wmsStatus)}</td>
+              <td class="px-3 py-2 text-xs">${complete ? "✓ Hoàn tất" : error ? escapeHtml(state.errorMessage || "Cần kiểm tra") : "Đang chờ"}</td>
+            </tr>`;
+          }).join("");
+          const detailsId = `handover-details-${String(ticket.id).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+          return `<article class="rounded-2xl border ${isReady ? "border-[#86D6A0] bg-[#F6FFF8]" : isError ? "border-[#FCA5A5] bg-[#FFF8F8]" : "border-[#FFD6CC] bg-[#FFFCFB]"} overflow-hidden">
+            <div class="p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+              <div class="lg:col-span-3 min-w-0">
+                <div class="text-[10px] uppercase tracking-wider text-[#9A3412] font-bold">Mã lượt bàn giao</div>
+                <div class="font-mono text-xs sm:text-sm font-extrabold text-[#1E1410] break-all">${escapeHtml(batchId)}</div>
+                <div class="font-bold text-sm text-[#1E1410] mt-1">${escapeHtml(ticket.name || "Tài xế")}</div>
+                <div class="text-[11px] text-[#6E1605]">${escapeHtml(ticket.phone || "-")} · STT ${formatQueueNumber(ticket.queueNumber)}</div>
+              </div>
+              <div class="lg:col-span-2">
+                <div class="text-[10px] uppercase tracking-wider text-[#9A3412] font-bold">Thời gian bàn giao</div>
+                <div class="text-xs font-mono font-semibold text-[#1E1410] mt-1">${escapeHtml(handoverTime)}</div>
+                <div class="text-[11px] text-[#6E1605]">Check-in: ${escapeHtml(ticket.timestampDisplay || formatTimeWithMs(ticket.timestampMs))}</div>
+              </div>
+              <div class="lg:col-span-4">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2.5 py-1 rounded-full border text-xs font-bold ${badgeClass}">${label}</span>
+                  <span class="font-mono text-xl font-extrabold ${isReady ? "text-[#15803D]" : isError ? "text-[#B91C1C]" : "text-[#C2410C]"}">${summary.completed}/${total}</span>
+                </div>
+                <div class="h-2.5 rounded-full bg-[#E5E7EB] overflow-hidden mt-2"><div class="h-full ${progressClass} rounded-full" style="width:${progress}%"></div></div>
+                <div class="text-[11px] text-[#6E1605] mt-1">${escapeHtml(summaryText)}</div>
+              </div>
+              <div class="lg:col-span-3 flex lg:justify-end items-center gap-2">
+                ${isReady ? `<span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#DCFCE7] border border-[#86D6A0] text-[#166534] text-xs font-extrabold">✓ Đủ điều kiện ra kho</span>` : `<span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FFF3E7] border border-[#FDBA74] text-[#9A3412] text-xs font-extrabold">🔒 Chưa đủ điều kiện</span>`}
+                <button type="button" onclick="toggleHandoverDetails('${idSafe}')" class="px-3 py-2 rounded-xl bg-white border border-[#FF7337]/60 text-[#D73211] text-xs font-bold hover:bg-[#FFF3F0]">▸ Xem ${total} đơn</button>
+              </div>
+            </div>
+            <div id="${detailsId}" class="hidden border-t border-[#FFD6CC] bg-white overflow-x-auto">
+              <table class="w-full min-w-[760px] text-left"><thead><tr class="bg-[#FFF3F0] text-[10px] uppercase text-[#A82006]"><th class="px-3 py-2">STT</th><th class="px-3 py-2">Short Code</th><th class="px-3 py-2">Shopee Order SN</th><th class="px-3 py-2">SLS Tracking No.</th><th class="px-3 py-2">Handover Status</th><th class="px-3 py-2">WMS Status</th><th class="px-3 py-2">Kết quả</th></tr></thead><tbody>${orderRows || `<tr><td colspan="7" class="p-4 text-center text-xs">Không có mã đơn.</td></tr>`}</tbody></table>
+            </div>
+          </article>`;
+        }).join("");
+      }
+
+      const flatOrders = rows.flatMap(({ ticket, summary }) => summary.states.map(state => ({ ticket, state })));
+      tableBody.innerHTML = flatOrders.length ? flatOrders.map(({ticket, state}) => {
+        const complete = isHandoverOrderComplete(state);
+        const error = isHandoverOrderError(state);
+        const handoverClass = state.handoverStatus.toLowerCase() === "confirmed" ? "text-[#15803D]" : error ? "text-[#B91C1C]" : "text-[#9A3412]";
+        const wmsClass = state.wmsStatus.toLowerCase() === "outbound" ? "text-[#15803D]" : error ? "text-[#B91C1C]" : "text-[#6B7280]";
+        return `<tr><td class="py-2.5 px-3 font-semibold">${escapeHtml(ticket.name || "-")}</td><td class="py-2.5 px-3 font-mono font-bold">${escapeHtml(state.code)}</td><td class="py-2.5 px-3 font-mono text-xs">${escapeHtml(state.orderSn || "—")}</td><td class="py-2.5 px-3 font-mono text-xs">${escapeHtml(state.trackingNo || "—")}</td><td class="py-2.5 px-3 text-xs font-semibold ${handoverClass}">${escapeHtml(state.handoverStatus)}</td><td class="py-2.5 px-3 text-xs font-semibold ${wmsClass}">${escapeHtml(state.wmsStatus)}</td><td class="py-2.5 px-3 text-xs">${complete ? "Hoàn tất" : error ? "Cần kiểm tra" : "Đang chờ"}</td></tr>`;
+      }).join("") : `<tr><td colspan="7" class="py-8 text-center text-sm text-[#6E1605]">Chưa có đơn bàn giao trong ngày.</td></tr>`;
+    }
+
+    window.toggleHandoverDetails = function(ticketId) {
+      const safeId = `handover-details-${String(ticketId).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+      const el = document.getElementById(safeId);
+      if (el) el.classList.toggle("hidden");
+    };
+
+    window.exportHandoverDashboardCsv = function() {
+      if (isDriverViewOnly) return;
+      const meta = getWarehouseMeta(currentWarehouseCode);
+      const tickets = getTicketsForWarehouseAndDate(currentWarehouseCode, selectedDateKey);
+      const headers = ["Warehouse", "Batch_ID", "Driver", "Phone", "Short_Code", "Shopee_Order_SN", "SLS_Tracking_No", "Handover_Status", "WMS_Status", "Updated_At", "Error"];
+      const lines = [headers.join(",")];
+      tickets.forEach(ticket => {
+        const summary = getHandoverBatchSummary(ticket);
+        summary.states.forEach(state => {
+          const vals = [meta.code, getHandoverBatchId(ticket), ticket.name || "", ticket.phone || "", state.code, state.orderSn, state.trackingNo, state.handoverStatus, state.wmsStatus, state.updatedAtMs ? formatHandoverDateTime(state.updatedAtMs) : "", state.errorMessage];
+          lines.push(vals.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
+        });
+      });
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], {type:"text/csv;charset=utf-8;"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `handover-${meta.code}-${selectedDateKey}.csv`; a.click(); URL.revokeObjectURL(url);
+      showToast(`Đã xuất đối soát bàn giao ${meta.code}.`);
+    };
+
     function renderAll() {
       syncWarehouseUI();
       syncDatePickerUI();
@@ -1807,6 +2082,7 @@
           }
         }
       }
+      renderHandoverDashboard();
     }
 
     async function persistTicket(ticketObj) {
@@ -1875,12 +2151,22 @@
 
       const newTicket = {
         id,
+        handoverBatchId: `${resolvedWh}_${cleanName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}_${submittedAtMs}`,
         warehouseCode: resolvedWh,
         warehouseArea: whMeta.area,
         warehouseLabel: whMeta.label,
         name: cleanName,
         phone: cleanPhone,
         parcelCodes: cleanCodes,
+        orderHandover: Object.fromEntries(cleanCodes.map(code => [code, {
+          handoverStatus: "Pending",
+          wmsStatus: "Pending",
+          orderSn: "",
+          trackingNo: "",
+          updatedAtMs: null,
+          confirmedAtMs: null,
+          errorMessage: ""
+        }])),
         queueNumber: nextQueueNum,
         status: "waiting",
         dateKey: ticketDateKey,
@@ -1908,7 +2194,8 @@
       const tabs = {
         board: { btn: "tabBoard", view: "viewBoard" },
         qr: { btn: "tabQr", view: "viewQr" },
-        mobile: { btn: "tabMobile", view: "viewMobile" }
+        mobile: { btn: "tabMobile", view: "viewMobile" },
+        dashboard: { btn: "tabDashboard", view: "viewDashboard" }
       };
 
       Object.entries(tabs).forEach(([key, cfg]) => {
@@ -1927,6 +2214,8 @@
         updateQrCode();
       } else if (tabName === "mobile") {
         applySavedDriverProfileToForm();
+      } else if (tabName === "dashboard") {
+        renderHandoverDashboard();
       }
     };
 
@@ -2330,6 +2619,9 @@
                 name: data.name || "",
                 phone: data.phone || "",
                 parcelCodes: sortParcelCodesAscending(data.parcelCodes),
+                orderHandover: data.orderHandover || data.handoverByCode || {},
+                handoverBatchId: data.handoverBatchId || "",
+                handoverCompletedAtMs: Number(data.handoverCompletedAtMs || data.handover_completed_at_ms || 0) || null,
                 queueNumber: Number(data.queueNumber) || 1,
                 status: data.status || "waiting",
                 dateKey: derivedDateKey,
@@ -2374,7 +2666,7 @@
 
         if (isDriverViewOnly) {
           switchTab("mobile");
-        } else if (view === "mobile" || view === "qr" || view === "board") {
+        } else if (view === "mobile" || view === "qr" || view === "board" || view === "dashboard") {
           switchTab(view);
         } else {
           switchTab("board");
@@ -2393,6 +2685,10 @@
     syncDatePickerUI();
     updateClock();
     setInterval(updateClock, 1000);
+    setInterval(() => {
+      const dashboard = document.getElementById("viewDashboard");
+      if (dashboard && !dashboard.classList.contains("hidden")) renderHandoverDashboard();
+    }, 5000);
     applySavedDriverProfileToForm();
     updateQrCode();
     applyUrlQueryParams();
@@ -2401,3 +2697,6 @@
   </script>
 </body>
 </html>
+
+
+
