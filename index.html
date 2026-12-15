@@ -6,12 +6,22 @@
 
 
 
+
+
+
+
+
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Check-In Kho &amp; Cấp Số Thứ Tự QR (FIFO Timestamp)</title>
+  <title>Check-In Kho &amp; Cấp Số Thứ Tự QR (FIFO Timestamp) – WMS Dashboard v1.3</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & JetBrains Mono for crisp tabular numbers -->
@@ -1892,28 +1902,79 @@
 
     // ---------------------------------------------------------------------
     // CHROME EXTENSION BRIDGE: WMS Search -> Firebase -> Dashboard
-    // The extension reads the visible WMS table only. It never changes WMS data.
+    // Robustly collect each order result before closing a reconciliation request.
     // ---------------------------------------------------------------------
+    function normalizeWmsCode(value) {
+      const normalized = normalizeOrderCode(value);
+      return normalized.ok && !normalized.empty
+        ? normalized.value
+        : String(value || "").trim().toUpperCase().replace(/\s+/g, "");
+    }
+
+    function finalizeWmsRequestIfComplete(requestId, pending) {
+      if (!pending || !pending.finished) return false;
+      if (pending.persistedCodes.size < pending.codes.length) return false;
+      if (wmsPendingRequests.get(requestId) !== pending) return false;
+      wmsPendingRequests.delete(requestId);
+      console.log("[WMS Dashboard] Reconciliation fully saved:", requestId);
+      return true;
+    }
+
     window.startWmsReconciliation = function(ticketId) {
       if (isDriverViewOnly) return;
       if (!isCloudMode || !db || !currentUser) {
         showToast("Firebase chưa kết nối. Vui lòng kiểm tra trạng thái Cloud trước.", "warn");
         return;
       }
+
       const ticket = allTickets.find(item => item.id === ticketId);
       if (!ticket) {
         showToast("Không tìm thấy lượt tài xế cần đối soát.", "warn");
         return;
       }
-      const codes = sortParcelCodesAscending(ticket.parcelCodes || []);
+
+      const codes = sortParcelCodesAscending(ticket.parcelCodes || [])
+        .map(normalizeWmsCode)
+        .filter(Boolean);
+
       if (!codes.length) {
         showToast("Lượt tài xế chưa có Short Code.", "warn");
         return;
       }
+
+      // Do not start a second overlapping request for the same ticket.
+      const existing = [...wmsPendingRequests.values()].find(item => item.ticketId === ticketId);
+      if (existing) {
+        showToast("Lượt tài xế này đang được đối soát. Vui lòng chờ kết quả.", "warn");
+        return;
+      }
+
       const requestId = `wms_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-      wmsPendingRequests.set(requestId, { ticketId, codes, accepted: false, startedAtMs: Date.now() });
+      const pendingRequest = {
+        ticketId,
+        codes,
+        accepted: false,
+        finished: false,
+        receivedCodes: new Set(),
+        persistedCodes: new Set(),
+        startedAtMs: Date.now(),
+        lastMessage: ""
+      };
+
+      wmsPendingRequests.set(requestId, pendingRequest);
+
       const statusEl = document.getElementById("wmsExtensionStatus");
-      if (statusEl) statusEl.textContent = `Đang gửi yêu cầu đối soát ${codes.length} Short Code của ${ticket.name || "tài xế"}...`;
+      if (statusEl) {
+        statusEl.textContent = `Đang gửi ${codes.length} Short Code của ${ticket.name || "tài xế"} sang Chrome Extension...`;
+      }
+
+      console.log("[WMS Dashboard] Starting request:", {
+        requestId,
+        ticketId,
+        driver: ticket.name,
+        codes
+      });
+
       window.postMessage({
         channel: "SHOPEE_WMS_RECONCILIATION_V1",
         direction: "PAGE_TO_EXTENSION",
@@ -1927,64 +1988,182 @@
           codes
         }
       }, window.location.origin);
+
+      // Only warn; do not cancel the request. Extension may still respond later.
       setTimeout(() => {
         const pending = wmsPendingRequests.get(requestId);
         if (pending && !pending.accepted) {
-          if (statusEl) statusEl.textContent = "Chưa nhận phản hồi từ Extension. Kiểm tra Chrome Extension đã được bật và tải lại trang GitHub.";
-          showToast("Chưa kết nối được Chrome Extension. Kiểm tra tiện ích đã bật chưa.", "warn");
+          const message = "Chưa nhận xác nhận từ Chrome Extension sau 10 giây. Kiểm tra Extension và tải lại GitHub.";
+          if (statusEl) statusEl.textContent = message;
+          showToast(message, "warn");
+          console.warn("[WMS Dashboard] No extension acknowledgement:", requestId);
         }
-      }, 1800);
+      }, 10000);
+
+      // Safety cleanup only. Never delete a request just because WMS said finished.
+      setTimeout(() => {
+        const pending = wmsPendingRequests.get(requestId);
+        if (pending === pendingRequest) {
+          console.warn("[WMS Dashboard] Request timed out:", {
+            requestId,
+            received: [...pending.receivedCodes],
+            persisted: [...pending.persistedCodes],
+            expected: pending.codes
+          });
+          wmsPendingRequests.delete(requestId);
+          if (statusEl) {
+            statusEl.textContent = `Hết thời gian chờ đối soát. Đã lưu ${pending.persistedCodes.size}/${pending.codes.length} kết quả. Có thể chạy lại các đơn còn thiếu.`;
+          }
+        }
+      }, 8 * 60 * 1000);
+
       showToast(`Đã gửi ${codes.length} Short Code sang Chrome Extension.`);
     };
 
     window.addEventListener("message", (event) => {
       if (event.source !== window || event.origin !== window.location.origin) return;
+
       const message = event.data || {};
-      if (message.channel !== "SHOPEE_WMS_RECONCILIATION_V1" || message.bridgeSource !== "chrome-extension") return;
+      if (
+        message.channel !== "SHOPEE_WMS_RECONCILIATION_V1" ||
+        message.bridgeSource !== "chrome-extension"
+      ) return;
+
       const payload = message.payload || {};
-      const pending = wmsPendingRequests.get(payload.requestId);
+      const requestId = String(payload.requestId || "");
+      const pending = wmsPendingRequests.get(requestId);
+      const statusEl = document.getElementById("wmsExtensionStatus");
 
       if (message.type === "WMS_EXTENSION_STATUS") {
-        if (pending && payload.status === "accepted") pending.accepted = true;
-        const statusEl = document.getElementById("wmsExtensionStatus");
-        if (statusEl && payload.message) statusEl.textContent = payload.message;
-        if (payload.level === "error") showToast(payload.message || "Chrome Extension báo lỗi.", "warn");
-        else if (payload.status === "accepted") showToast(payload.message || "Chrome Extension đã nhận yêu cầu.");
-        if (payload.status === "finished" || payload.level === "error") wmsPendingRequests.delete(payload.requestId);
+        console.log("[WMS Dashboard] Extension status:", payload);
+
+        if (pending && ["bridge_received", "accepted", "polling"].includes(payload.status)) {
+          pending.accepted = true;
+        }
+
+        if (statusEl && payload.message) {
+          statusEl.textContent = payload.message;
+        }
+
+        if (payload.level === "error") {
+          showToast(payload.message || "Chrome Extension báo lỗi.", "warn");
+          // Mark as finished, but keep the request alive for any result already in transit.
+          if (pending) pending.finished = true;
+          finalizeWmsRequestIfComplete(requestId, pending);
+        } else if (payload.status === "accepted") {
+          showToast(payload.message || "Chrome Extension đã nhận yêu cầu.");
+        } else if (payload.status === "finished") {
+          if (pending) {
+            pending.finished = true;
+            pending.lastMessage = payload.message || "";
+            const received = pending.receivedCodes.size;
+            const persisted = pending.persistedCodes.size;
+            if (statusEl) {
+              statusEl.textContent = `WMS đã kết thúc lượt kiểm tra. Đã nhận ${received}/${pending.codes.length} kết quả, lưu thành công ${persisted}/${pending.codes.length}.`;
+            }
+            finalizeWmsRequestIfComplete(requestId, pending);
+          }
+          if (payload.message) console.log("[WMS Dashboard] WMS batch finished:", payload.message);
+        } else if (payload.status === "polling") {
+          // The reader is checking pending orders again. Keep the request open.
+          if (pending) pending.accepted = true;
+        }
         return;
       }
 
-      if (message.type !== "WMS_ORDER_RESULT" || !pending) return;
-      const code = String(payload.code || "").trim().toUpperCase();
-      if (!pending.codes.includes(code)) return;
+      if (message.type !== "WMS_ORDER_RESULT") return;
 
+      if (!pending) {
+        console.warn("[WMS Dashboard] Received order result without active request:", payload);
+        return;
+      }
+
+      const incomingCode = normalizeWmsCode(payload.code);
+      const matchedCode = pending.codes.find(code => normalizeWmsCode(code) === incomingCode);
+
+      if (!matchedCode) {
+        console.warn("[WMS Dashboard] Short Code not in request:", {
+          incomingCode,
+          expected: pending.codes,
+          payload
+        });
+        return;
+      }
+
+      pending.receivedCodes.add(matchedCode);
+      pending.accepted = true;
+
+      console.log("[WMS Dashboard] WMS order result received:", matchedCode, payload);
+
+      if (statusEl) {
+        statusEl.textContent = `Đã nhận kết quả WMS ${pending.receivedCodes.size}/${pending.codes.length}: ${matchedCode} — ${payload.handoverStatus || payload.searchStatus || "Đang xử lý"} / ${payload.wmsStatus || "Chưa có trạng thái"}.`;
+      }
+
+      // Serialize Firestore writes. Read the latest ticket inside the queue so
+      // simultaneous Short Code results do not overwrite one another.
       wmsWriteQueue = wmsWriteQueue.then(async () => {
-        const ticket = allTickets.find(item => item.id === pending.ticketId);
-        if (!ticket || !ticket.parcelCodes?.includes(code)) return;
+        const latestTicket = allTickets.find(item => item.id === pending.ticketId);
+        if (!latestTicket) {
+          throw new Error(`Không tìm thấy lượt tài xế ${pending.ticketId} trong dữ liệu hiện tại.`);
+        }
+
+        const ticketCode = (latestTicket.parcelCodes || [])
+          .find(code => normalizeWmsCode(code) === incomingCode);
+        if (!ticketCode) {
+          throw new Error(`Short Code ${incomingCode} không còn trong danh sách đơn của tài xế.`);
+        }
+
         const now = Number(payload.checkedAtMs) || Date.now();
-        const found = payload.searchStatus === "found";
+        const found = String(payload.searchStatus || "").toLowerCase() === "found";
+        const handoverStatus = found
+          ? String(payload.handoverStatus || "Unknown").trim()
+          : (String(payload.searchStatus).toLowerCase() === "not_found" ? "Not Found" : "Error");
+        const wmsStatus = found ? String(payload.wmsStatus || "Unknown").trim() : "Unknown";
+        const isComplete = found &&
+          handoverStatus.toLowerCase() === "confirmed" &&
+          wmsStatus.toLowerCase() === "outbound";
+
         const nextState = {
-          ...(ticket.orderHandover || {})[code],
-          handoverStatus: found ? String(payload.handoverStatus || "Unknown") : (payload.searchStatus === "not_found" ? "Not Found" : "Error"),
-          wmsStatus: found ? String(payload.wmsStatus || "Unknown") : "Unknown",
+          ...(latestTicket.orderHandover || {})[ticketCode],
+          handoverStatus,
+          wmsStatus,
           orderSn: String(payload.orderSn || ""),
           trackingNo: String(payload.trackingNo || ""),
           updatedAtMs: now,
-          confirmedAtMs: found && String(payload.handoverStatus || "").toLowerCase() === "confirmed" && String(payload.wmsStatus || "").toLowerCase() === "outbound" ? now : null,
-          errorMessage: found ? "" : String(payload.errorMessage || (payload.searchStatus === "not_found" ? "Không tìm thấy Short Code chính xác trên WMS." : "Không đọc được kết quả WMS.")),
+          confirmedAtMs: isComplete ? now : null,
+          errorMessage: found
+            ? ""
+            : String(payload.errorMessage || (String(payload.searchStatus).toLowerCase() === "not_found"
+                ? "Không tìm thấy Short Code chính xác trên WMS."
+                : "Không đọc được kết quả WMS.")),
           checkedByExtension: true,
-          wmsUpdateTime: String(payload.wmsUpdateTime || "")
+          wmsUpdateTime: String(payload.wmsUpdateTime || ""),
+          searchStatus: String(payload.searchStatus || "")
         };
+
         const updatedTicket = {
-          ...ticket,
-          orderHandover: { ...(ticket.orderHandover || {}), [code]: nextState },
+          ...latestTicket,
+          orderHandover: {
+            ...(latestTicket.orderHandover || {}),
+            [ticketCode]: nextState
+          },
           handoverLastCheckedAtMs: now
         };
+
         await persistTicket(updatedTicket);
+        pending.persistedCodes.add(matchedCode);
         renderHandoverDashboard();
+
+        if (statusEl) {
+          statusEl.textContent = `Đã lưu ${pending.persistedCodes.size}/${pending.codes.length} kết quả WMS. ${matchedCode}: ${handoverStatus} / ${wmsStatus}.`;
+        }
+
+        console.log("[WMS Dashboard] WMS result saved:", matchedCode, nextState);
+        finalizeWmsRequestIfComplete(requestId, pending);
       }).catch(err => {
-        console.error("WMS reconciliation write failed", err);
-        showToast("Không lưu được kết quả WMS lên Firebase.", "warn");
+        console.error("[WMS Dashboard] WMS reconciliation write failed:", err);
+        if (statusEl) statusEl.textContent = `Lỗi lưu kết quả WMS: ${err.message}`;
+        showToast(`Không lưu được kết quả WMS: ${err.message}`, "warn");
       });
     });
 
@@ -2784,4 +2963,3 @@
 
 
 
-⋮⋮⋮⋮
