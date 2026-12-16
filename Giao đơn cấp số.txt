@@ -78,11 +78,17 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #A82006;
     }
-    /* Driver mobile mode: start directly at the check-in form. */
-    body.driver-mode #appHeader,
-    body.driver-mode #cloudSetupBanner { display: none !important; }
+    /* Driver mobile mode: hide the header ONLY on phone-sized screens.
+       On laptop/desktop keep the header visible, even when opening the driver URL. */
     body.driver-mode main { padding-top: 0 !important; }
     body.driver-mode #viewMobile { margin-top: 0 !important; }
+    @media screen and (max-width: 767px) {
+      body.driver-mode #appHeader,
+      body.driver-mode #cloudSetupBanner { display: none !important; }
+    }
+    @media screen and (min-width: 768px) {
+      body.driver-mode #appHeader { display: block !important; }
+    }
 
     @media print {
       .no-print {
