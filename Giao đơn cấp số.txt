@@ -1,27 +1,12 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Check-In Kho &amp; Cấp Số Thứ Tự QR (FIFO Timestamp) – WMS Dashboard v1.3</title>
+  <title>Check-In Kho &amp; Cấp Số Thứ Tự QR (FIFO Timestamp) – WMS Dashboard v1.4</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & JetBrains Mono for crisp tabular numbers -->
@@ -93,6 +78,12 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #A82006;
     }
+    /* Driver mobile mode: start directly at the check-in form. */
+    body.driver-mode #appHeader,
+    body.driver-mode #cloudSetupBanner { display: none !important; }
+    body.driver-mode main { padding-top: 0 !important; }
+    body.driver-mode #viewMobile { margin-top: 0 !important; }
+
     @media print {
       .no-print {
         display: none !important;
@@ -616,7 +607,7 @@
 
             <p id="mobileFormError" class="hidden text-xs font-semibold text-[#D73211] bg-[#FFF3F0] border border-[#FF7337]/60 rounded-xl px-3 py-2"></p>
 
-            <button type="button" onclick="handleMobileCheckinSubmit(event)" class="w-full py-3.5 px-5 rounded-2xl bg-[#EE4D2D] hover:bg-[#D73211] text-white font-extrabold text-base shadow-md transition active:scale-[0.99]">
+            <button id="btnMobileCheckinSubmit" type="button" onclick="handleMobileCheckinSubmit(event)" class="w-full py-3.5 px-5 rounded-2xl bg-[#EE4D2D] hover:bg-[#D73211] text-white font-extrabold text-base shadow-md transition active:scale-[0.99]">
               LẤY SỐ THỨ TỰ NGAY
             </button>
           </div>
@@ -830,6 +821,7 @@
       updateDoc,
       deleteDoc,
       onSnapshot,
+      runTransaction,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -1043,6 +1035,7 @@
     let wmsWriteQueue = Promise.resolve();
 
     function applyDriverReadOnlyLayout() {
+      document.body.classList.toggle("driver-mode", isDriverViewOnly);
       const headerSelectorWrap = document.getElementById("headerWarehouseSelectorWrap");
       const driverHeaderBadge = document.getElementById("driverHeaderWarehouseBadge");
       const headerSubtitle = document.getElementById("headerSubtitleText");
@@ -1460,10 +1453,13 @@
 
     function sortTicketsFIFO(list) {
       return [...list].sort((a, b) => {
+        const qa = Number(a.queueNumber) || 0;
+        const qb = Number(b.queueNumber) || 0;
+        if (qa > 0 && qb > 0 && qa !== qb) return qa - qb;
         const ta = Number(a.timestampMs) || 0;
         const tb = Number(b.timestampMs) || 0;
         if (ta !== tb) return ta - tb;
-        return (Number(a.queueNumber) || 0) - (Number(b.queueNumber) || 0);
+        return qa - qb;
       });
     }
 
@@ -2226,6 +2222,16 @@
       } else if (activeFilter === "done") {
         filteredList = dayTickets.filter((t) => t.status === "done");
       }
+      // Display priority: unfinished first, then newest check-in first.
+      // queueNumber remains the assigned FIFO number and is not recalculated here.
+      filteredList = [...filteredList].sort((a, b) => {
+        const aDone = a.status === "done" ? 1 : 0;
+        const bDone = b.status === "done" ? 1 : 0;
+        if (aDone !== bDone) return aDone - bDone;
+        const timeDiff = (Number(b.timestampMs) || 0) - (Number(a.timestampMs) || 0);
+        if (timeDiff) return timeDiff;
+        return (Number(b.queueNumber) || 0) - (Number(a.queueNumber) || 0);
+      });
 
       const tbody = document.getElementById("queueTableBody");
       const emptyState = document.getElementById("emptyQueueState");
@@ -2405,10 +2411,7 @@
       const cleanPhone = String(phone || "").trim();
       const cleanCodes = sortParcelCodesAscending(parcelCodes);
       const ticketDateKey = getLocalDateKey(submittedAtMs);
-      const existingSameWhDay = getTicketsForWarehouseAndDate(resolvedWh, ticketDateKey);
-      const id = `${resolvedWh}-drv-${submittedAtMs}-${Math.random().toString(36).slice(2, 7)}`;
-      const nextQueueNum = existingSameWhDay.length + 1;
-
+      const id = `${resolvedWh}-drv-${submittedAtMs}-${Math.random().toString(36).slice(2, 9)}`;
       const newTicket = {
         id,
         handoverBatchId: `${resolvedWh}_${cleanName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")}_${submittedAtMs}`,
@@ -2427,7 +2430,7 @@
           confirmedAtMs: null,
           errorMessage: ""
         }])),
-        queueNumber: nextQueueNum,
+        queueNumber: 0,
         status: "waiting",
         dateKey: ticketDateKey,
         timestampMs: submittedAtMs,
@@ -2437,9 +2440,64 @@
         submittedAt: new Date(submittedAtMs)
       };
 
+      if (isDriverViewOnly && (!isCloudMode || !db || !currentUser)) {
+        throw new Error("Kho chưa kết nối Cloud hoặc đang xác thực. Hệ thống tạm khóa cấp STT để tránh trùng số giữa các điện thoại. Vui lòng kiểm tra kết nối rồi thử lại.");
+      }
+
+      if (isCloudMode && db) {
+        if (!currentUser) {
+          throw new Error("Đang xác thực Cloud. Vui lòng đợi vài giây rồi gửi lại; hệ thống chưa cấp STT để tránh trùng số.");
+        }
+
+        // Atomic per-warehouse/per-day counter. Firestore retries conflicting
+        // transactions, so simultaneous drivers cannot receive the same STT.
+        const ticketsRef = getTicketsCollectionRef();
+        const counterId = `__counter__${resolvedWh}_${ticketDateKey}`;
+        const counterRef = doc(ticketsRef, counterId);
+        const ticketRef = doc(ticketsRef, id);
+        const uid = currentUser.uid;
+
+        const assignedNumber = await runTransaction(db, async (transaction) => {
+          const counterSnap = await transaction.get(counterRef);
+          let currentNumber;
+          if (counterSnap.exists()) {
+            currentNumber = Number(counterSnap.data().lastQueueNumber) || 0;
+          } else {
+            // Seed from the latest synchronized list for legacy tickets.
+            const legacyNumbers = allTickets
+              .filter(t => getTicketWarehouseCode(t) === resolvedWh && getTicketDateKey(t) === ticketDateKey)
+              .map(t => Number(t.queueNumber) || 0);
+            currentNumber = Math.max(legacyNumbers.length, ...legacyNumbers, 0);
+          }
+          const nextNumber = currentNumber + 1;
+          transaction.set(counterRef, {
+            _recordType: "queue_counter",
+            warehouseCode: resolvedWh,
+            dateKey: ticketDateKey,
+            lastQueueNumber: nextNumber,
+            updatedAt: serverTimestamp()
+          });
+          transaction.set(ticketRef, {
+            ...newTicket,
+            queueNumber: nextNumber,
+            uid,
+            updatedAt: serverTimestamp()
+          });
+          return nextNumber;
+        });
+
+        newTicket.queueNumber = assignedNumber;
+        allTickets = [...allTickets.filter(t => t.id !== id), newTicket];
+        saveLocalTickets(allTickets);
+        renderAll();
+        return newTicket;
+      }
+
+      // Local fallback is deliberately limited to non-cloud/test mode.
+      const existingSameWhDay = getTicketsForWarehouseAndDate(resolvedWh, ticketDateKey);
+      newTicket.queueNumber = existingSameWhDay.length + 1;
       await persistTicket(newTicket);
-      const sameWhDayAfter = getTicketsForWarehouseAndDate(resolvedWh, ticketDateKey);
-      return sameWhDayAfter.find((t) => t.id === id) || newTicket;
+      return newTicket;
     }
 
     window.switchTab = function (tabName) {
@@ -2586,8 +2644,26 @@
       showToast(`[${currentWarehouseCode}] Đã cấp ${formatQueueNumber(created.queueNumber)} cho ${created.name}`);
     };
 
+    let mobileSubmitInProgress = false;
+
     window.handleMobileCheckinSubmit = async function (event) {
       if (event) event.preventDefault();
+      if (mobileSubmitInProgress) return;
+      const submitButton = document.getElementById("btnMobileCheckinSubmit");
+      mobileSubmitInProgress = true;
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = "ĐANG GHI NHẬN...";
+        submitButton.classList.add("opacity-60", "cursor-not-allowed");
+      }
+      const unlockSubmit = () => {
+        mobileSubmitInProgress = false;
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.textContent = "LẤY SỐ THỨ TỰ NGAY";
+          submitButton.classList.remove("opacity-60", "cursor-not-allowed");
+        }
+      };
       const nameInput = document.getElementById("inputDriverName");
       const phoneInput = document.getElementById("inputDriverPhone");
       const mobileWhSelect = document.getElementById("mobileWarehouseSelect");
@@ -2605,6 +2681,7 @@
       if (!name || digitsOnly.length < 8) {
         errorEl.textContent = "Vui lòng nhập đầy đủ Tên tài xế và Số điện thoại hợp lệ.";
         errorEl.classList.remove("hidden");
+        unlockSubmit();
         return;
       }
 
@@ -2612,6 +2689,7 @@
       if (!orderResult.ok) {
         errorEl.textContent = orderResult.error;
         errorEl.classList.remove("hidden");
+        unlockSubmit();
         return;
       }
 
@@ -2624,22 +2702,36 @@
       currentTodayKey = getLocalDateKey(nowMs);
       selectedDateKey = currentTodayKey;
 
-      const created = await createTicket({
-        warehouseCode: chosenWh,
-        name,
-        phone,
-        parcelCodes: orderResult.codes,
-        submittedAtMs: nowMs
-      });
+      try {
+        const created = await createTicket({
+          warehouseCode: chosenWh,
+          name,
+          phone,
+          parcelCodes: orderResult.codes,
+          submittedAtMs: nowMs
+        });
 
-      lastSubmittedTicketId = created.id;
-      document.getElementById("mobileCheckinFormBox").classList.add("hidden");
-      document.getElementById("mobileTicketResultBox").classList.remove("hidden");
-      renderAll();
-      showToast(`[${chosenWh}] Đã nhận số ${formatQueueNumber(created.queueNumber)} lúc ${created.timestampDisplay}`);
+        lastSubmittedTicketId = created.id;
+        document.getElementById("mobileCheckinFormBox").classList.add("hidden");
+        document.getElementById("mobileTicketResultBox").classList.remove("hidden");
+        renderAll();
+        showToast(`[${chosenWh}] Đã nhận số ${formatQueueNumber(created.queueNumber)} lúc ${created.timestampDisplay}`);
+      } catch (err) {
+        console.error("[Check-in] Không cấp được STT:", err);
+        errorEl.textContent = `Chưa ghi nhận được check-in: ${err.message || "Lỗi kết nối Cloud"}. Anh/chị vui lòng kiểm tra kết nối và thử lại; không tự cấp số dự phòng để tránh trùng STT.`;
+        errorEl.classList.remove("hidden");
+        unlockSubmit();
+      }
     };
 
     window.resetMobileCheckinForm = function () {
+      mobileSubmitInProgress = false;
+      const submitButton = document.getElementById("btnMobileCheckinSubmit");
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = "LẤY SỐ THỨ TỰ NGAY";
+        submitButton.classList.remove("opacity-60", "cursor-not-allowed");
+      }
       lastSubmittedTicketId = null;
       document.getElementById("mobileFormError").classList.add("hidden");
       renderOrderCodeRows([]);
@@ -2870,6 +2962,7 @@
             const cloudList = [];
             snapshot.forEach((docSnap) => {
               const data = docSnap.data() || {};
+              if (data._recordType === "queue_counter" || docSnap.id.startsWith("__counter__")) return;
               const tsMs = Number(data.timestampMs) || (data.submittedAt?.toMillis ? data.submittedAt.toMillis() : Date.now());
               const derivedDateKey = getTicketDateKey({ ...data, timestampMs: tsMs });
               const derivedWhCode = getTicketWarehouseCode(data);
@@ -2957,9 +3050,6 @@
   </script>
 </body>
 </html>
-
-
-
 
 
 
